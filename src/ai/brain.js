@@ -55,8 +55,15 @@ export function civThink(p, dt, g) {
     case 'fight': perpFight(p, dt, g, false); if (p.stateT <= 0 && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > 6) rejoinRoutine(p); break;
     case 'witness': { // run to the nearest free payphone
       if (p.report?.cancelled) { if (p.phone) p.phone.busy = null; p.phone = null; p.copTarget = null; rejoinRoutine(p); break; }
+      if (p.cell === undefined) p.cell = Math.random() < (g.cellRate ? g.cellRate(p.x, p.z) : 0);
+      if (p.cell && !p.copTarget) { // carries a cell: get clear of the danger, then call it in where they stand
+        const from = p.report?.pos || P.pos;
+        if (Math.hypot(p.x - from.x, p.z - from.z) < 22) { moveAway(p, from.x, from.z, 4.6, dt); p.anim = 'run'; p.animSpeed = p.speed; break; }
+        if (p.phone) { p.phone.busy = null; p.phone = null; }
+        p.callDur = 5; p.human.showCell?.(true); p.setState('calling', 5); p.callT = 0; break;
+      }
       if (!p.phone && !p.copTarget) {
-        p.phone = g.nearestPhone(p.x, p.z, 110);
+        p.phone = g.nearestPhone(p.x, p.z, 110, p.triedPhones);
         if (p.phone) p.phone.busy = p;
         else { // no free phone in reach: flag down the nearest officer instead
           let best = null, bd = 120;
@@ -69,7 +76,13 @@ export function civThink(p, dt, g) {
       if (p.copTarget && (p.copTarget.dead || p.copTarget.removed)) { p.copTarget = null; break; }
       const d = steerTo(p, tg.x, tg.z, 4.6, dt);
       p.anim = 'run'; p.animSpeed = p.speed;
-      if (p.phone && d < 0.5) { p.setState('calling', 6); p.callT = 0; }
+      if (p.phone && d < 0.5) {
+        if (g.phoneBroken?.(p.phone)) { // vandalised: try the next one
+          (p.triedPhones ||= new Set()).add(p.phone); p.phone.busy = null; p.phone = null;
+          p.sayLine(pick(["Damn thing's dead!", 'Out of order. Figures!', 'Somebody ripped the cord out!']), 2.5); break;
+        }
+        p.callDur = p.phone.callbox ? 3 : 6; p.setState('calling', p.callDur); p.callT = 0;
+      }
       else if (p.copTarget && d < 2.2) {
         const c = p.copTarget; c.sayLine("Slow down — what'd you see?", 2.5); faceTo(c, p.x, p.z, 1);
         if (p.report) { p.report.conf = Math.min(1, p.report.conf + 0.15); g.police.witnessReport(p.report, p); }
@@ -81,9 +94,9 @@ export function civThink(p, dt, g) {
       p.anim = 'phone'; p.speed = 0; p.vx = p.vz = 0;
       if (p.phone) faceTo(p, p.phone.px, p.phone.pz, dt);
       p.callT += dt;
-      if (p.callT > 6) {
+      if (p.callT > (p.callDur || 6)) {
         if (p.report) g.police.witnessReport(p.report, p);
-        if (p.phone) p.phone.busy = null; p.phone = null; p.report = null;
+        if (p.phone) p.phone.busy = null; p.phone = null; p.report = null; p.human.showCell?.(false);
         p.setState('shaken', rand(3, 6));
       }
       break;

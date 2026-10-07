@@ -137,6 +137,13 @@ export class Human {
     this.bones.lArmR.add(g); this.gun = g;
   }
   showGun(v) { if (this.gun) this.gun.visible = v; }
+  showCell(v) { // '95 witnesses call it in on a flip phone held in the right hand
+    if (v && !this.cell) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.13, 0.025), mat('cellPhone'));
+      c.position.set(0, -0.3, 0.05); this.bones.lArmR.add(c); this.cell = c;
+    }
+    if (this.cell) this.cell.visible = v;
+  }
   // anim: idle | walk | run | cower | phone | handsup | kneel | aim | punch | dead | cuffed | fight | tackle | sit
   pose(anim, speed, dt, opts = {}) {
     if (anim !== this.anim) { this.anim = anim; this.animT = 0; }

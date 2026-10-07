@@ -57,6 +57,15 @@ export function payphone() { // faces +z
     colored(B(0.4, 0.5, 0.06), '#222', 0, 1.55, 0.18),
   ]);
 }
+export function callBox() { // 1975 police call box on a corner post (direct line to the precinct); faces +z
+  return merge([
+    colored(C(0.07, 0.08, 1.5, 8), '#1f3f6a', 0, 0.75, 0),
+    colored(B(0.42, 0.62, 0.3), '#1f5a8a', 0, 1.78, 0),
+    colored(C(0.12, 0.16, 0.14, 8), '#1f3f6a', 0, 2.16, 0),
+    colored(B(0.3, 0.12, 0.02), '#e8e4d0', 0, 1.95, 0.16), // POLICE plate
+    colored(B(0.2, 0.22, 0.03), '#16293f', 0, 1.7, 0.16), // door
+  ]);
+}
 export function trashCan() {
   return merge([colored(C(0.3, 0.25, 0.85, 9), '#3b5a3a', 0, 0.43, 0), colored(C(0.31, 0.31, 0.05, 9), '#2b3d2a', 0, 0.86, 0)]);
 }

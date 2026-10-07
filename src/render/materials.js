@@ -71,7 +71,7 @@ export class StylizedMaterials {
       case 'signalBulb': return B({ toneMapped: false });
       case 'lampHalo': return new THREE.PointsMaterial({ map: T.glow, color: 0xff9a40, size: 9, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
       case 'subwayGlobe': return B({ color: 0x7dff9a, toneMapped: false });
-      case 'callBox': return lit(S({ color: 0x1f5a8a, roughness: 0.6, metalness: 0.2 }));
+      case 'callBox': return lit(S({ vertexColors: true, roughness: 0.6, metalness: 0.2 }));
       case 'callBoxLamp': return B({ color: 0xffd080, toneMapped: false });
       case 'water': return waterMaterial();
       case 'trainBody': return lit(S({ color: 0x8a8d90, roughness: 0.5, metalness: 0.5 }));
@@ -90,6 +90,7 @@ export class StylizedMaterials {
       case 'lightbarBase': return S({ color: 0x222222 });
       case 'lightbarRed': return B({ color: 0x400000, toneMapped: false });
       case 'lightbarBlue': return B({ color: 0x000040, toneMapped: false });
+      case 'vinylRoof': return lit(S({ color: 0x2a2420, roughness: 0.92 }));
       case 'cardboard': return lit(S({ color: 0x9a7a52, roughness: 0.95 }));
       case 'playingCard': return S({ color: 0xf2efe6, roughness: 0.6 });
       case 'cellPhone': return S({ color: 0x1a1a1a, roughness: 0.5, metalness: 0.3 });

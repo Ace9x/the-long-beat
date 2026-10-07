@@ -25,6 +25,20 @@ export const POLICE_LIVERY = {
   1995: { body: '#f4f4f4', stripe: '#1d3f8a', roof: '#f4f4f4' },
 };
 
+// Era silhouettes (design doc §11): '75 land yachts with chrome and vinyl roofs, '85 baseline boxes, '95 shorter aero bodies.
+const ERA_STYLE = {
+  1975: { len: 1.07, cabShift: -0.18, roof: -0.03, nose: 0, bumper: '#d8d8d0', bumperH: 0.2, bumperD: 0.24, hl: [0.26, 0.2], vinyl: 0.5, wood: true, checker: true },
+  1985: { len: 1, cabShift: 0, roof: 0, nose: 0, bumper: '#b8b8b0', bumperH: 0.16, bumperD: 0.18, hl: [0.36, 0.15], vinyl: 0.15, wood: true, checker: true },
+  1995: { len: 0.95, cabShift: 0.16, roof: 0.02, nose: 0.22, bumper: '#2a2a2c', bumperH: 0.2, bumperD: 0.1, hl: [0.5, 0.1], vinyl: 0, wood: false, checker: false, rake: 0.12 },
+};
+// physical + visual definition for a type in an era (physics and mesh always agree on length)
+export function eraDef(type, era = 1985) {
+  const D = CAR_TYPES[type], E = ERA_STYLE[era] || ERA_STYLE[1985];
+  if (D.van) return { ...D, L: D.L * (era === 1995 ? 0.97 : 1), era, E };
+  const cs = E.cabShift * (type === 'wagon' ? 0.5 : 1), [a, b, c, d] = D.cab;
+  const taxi75 = type === 'taxi' && era === 1975; // Checker-style: tall, upright glasshouse
+  return { ...D, L: D.L * E.len, cab: [a + cs, b + cs - (E.rake || 0) + (taxi75 ? 0.12 : 0), c + cs * 0.5, d + cs * 0.5], roof: D.roof + E.roof + (taxi75 ? 0.14 : 0), era, E };
+}
 const wheelGeo = (() => {
   const t = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 12); t.rotateZ(Math.PI / 2);
   const h = new THREE.CylinderGeometry(0.2, 0.2, 0.27, 10); h.rotateZ(Math.PI / 2);
@@ -44,27 +58,30 @@ function boxAt(w, h, d, x, y, z) { const g = new THREE.BoxGeometry(w, h, d); g.t
 function vcol(g, c) { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute('uv'); const cc = new THREE.Color(c); const a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) a.set([cc.r, cc.g, cc.b], i); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
 
 const geoCache = new Map();
-function carGeometries(type) {
-  if (geoCache.has(type)) return geoCache.get(type);
-  const D = CAR_TYPES[type], L = D.L / 2, W = D.W;
+function carGeometries(type, era = 1985) {
+  const key = type + ':' + era;
+  if (geoCache.has(key)) return geoCache.get(key);
+  const D = eraDef(type, era), E = D.E, L = D.L / 2, W = D.W;
   let body, cabin;
   if (D.van) {
     body = profileGeo([[-L, 0.32], [L, 0.32], [L + 0.02, 0.7], [L - 0.2, 0.95], [L - 0.9, 1.25], [L - 1.2, D.roof], [-L, D.roof], [-L - 0.02, 0.6]], W);
     cabin = profileGeo([[L - 0.25, 0.98], [L - 0.95, 1.95], [L - 1.25, 1.95], [L - 1.25, 1.0]], W - 0.1);
   } else {
     const [a, b, c, d] = D.cab;
-    body = profileGeo([[-L, 0.32], [L, 0.32], [L + 0.02, 0.62], [L - 0.05, 0.86], [a, 0.95], [d, 0.95], [-L + 0.05, 0.92], [-L - 0.02, 0.6]], W);
+    const n = E.nose; // '95: sloped nose and raised tail (aero wedge)
+    body = profileGeo([[-L, 0.32], [L, 0.32], [L + 0.02, 0.62 - n * 0.3], [L - 0.05 - n, 0.86 - n * 0.12], [a, 0.95], [d, 0.95 + n * 0.12], [-L + 0.05, 0.92 + n * 0.1], [-L - 0.02, 0.6]], W);
     cabin = profileGeo([[a + 0.02, 0.95], [b, D.roof], [c, D.roof], [d, 0.95]], W - 0.16);
   }
   const parts = [];
-  parts.push(vcol(boxAt(W + 0.06, 0.16, 0.18, 0, 0.42, L + 0.06), '#b8b8b0')); // front bumper
-  parts.push(vcol(boxAt(W + 0.06, 0.16, 0.18, 0, 0.42, -L - 0.06), '#b8b8b0'));
-  parts.push(vcol(boxAt(W * 0.62, 0.22, 0.05, 0, 0.66, L + 0.04), '#1a1a1a')); // grille
+  parts.push(vcol(boxAt(W + 0.06, E.bumperH, E.bumperD, 0, 0.42, L + E.bumperD / 3), E.bumper)); // front bumper: '75 chrome bar, '95 body plastic
+  parts.push(vcol(boxAt(W + 0.06, E.bumperH, E.bumperD, 0, 0.42, -L - E.bumperD / 3), E.bumper));
+  parts.push(vcol(boxAt(W * (E.nose ? 0.4 : 0.62), E.nose ? 0.1 : 0.22, 0.05, 0, E.nose ? 0.52 : 0.66, L + 0.04 - (E.nose ? 0.02 : 0)), '#1a1a1a')); // grille
   parts.push(vcol(boxAt(W + 0.03, 0.05, D.L * 0.9, 0, 0.66, 0), '#9a9a95')); // side trim
   for (const zx of [1.62, -1.62]) for (const s of [-1, 1]) parts.push(vcol(boxAt(0.3, 0.32, 0.95, s * (W / 2 - 0.12), 0.36, zx * D.L / 5.3), '#0c0c0c')); // wheel wells
   const details = mergeGeometries(parts);
   // light geometry: headlights (quad style) and taillights
-  const hl = mergeGeometries([boxAt(0.36, 0.15, 0.04, -W / 2 + 0.3, 0.67, L + 0.03), boxAt(0.36, 0.15, 0.04, W / 2 - 0.3, 0.67, L + 0.03)].map(g => { g.deleteAttribute('uv'); return g; }));
+  const [hw, hh] = E.hl, hy = E.nose ? 0.6 : 0.67, hz = L + 0.03 - (E.nose ? E.nose * 0.35 : 0);
+  const hl = mergeGeometries([boxAt(hw, hh, 0.04, -W / 2 + 0.06 + hw / 2, hy, hz), boxAt(hw, hh, 0.04, W / 2 - 0.06 - hw / 2, hy, hz)].map(g => { g.deleteAttribute('uv'); return g; }));
   const tl = mergeGeometries([boxAt(0.45, 0.14, 0.04, -W / 2 + 0.32, 0.72, -L - 0.03), boxAt(0.45, 0.14, 0.04, W / 2 - 0.32, 0.72, -L - 0.03)].map(g => { g.deleteAttribute('uv'); return g; }));
   const lod = mergeGeometries([body.clone(), cabin.clone()]); // 1-draw-call far LOD
   const r = { body, cabin, details, hl, tl, lod };
@@ -73,15 +90,16 @@ function carGeometries(type) {
 }
 
 export function buildCarMesh(type, color, era = 1985, T = null) {
-  const D = CAR_TYPES[type];
-  const G = carGeometries(type);
+  const D = eraDef(type, era), E = D.E;
+  const G = carGeometries(type, era);
   const g = new THREE.Group();
   const bodyMat = mat('carPaint', { color }), glassMat = mat('carGlass'), darkMat = mat('carTrim'), headMat = mat('carHeadlight');
   const body = new THREE.Mesh(G.body, bodyMat); body.castShadow = true; g.add(body);
   const cabin = new THREE.Mesh(G.cabin, glassMat); cabin.castShadow = true; g.add(cabin);
   if (!D.van) { // roof skin over glass
     const [a, b, c] = D.cab;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(D.W - 0.18, 0.06, b - c + 0.06), bodyMat);
+    const vinyl = type !== 'police' && type !== 'taxi' && type !== 'compact' && ((parseInt(String(color).slice(1), 16) || 0) % 97) / 97 < E.vinyl; // '70s vinyl landau roofs
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(D.W - 0.18, 0.06, b - c + 0.06), vinyl ? mat('vinylRoof') : bodyMat);
     roof.position.set(0, D.roof + 0.03, (b + c) / 2); g.add(roof);
     const bp = new THREE.Mesh(new THREE.BoxGeometry(D.W - 0.14, D.roof - 0.95, 0.12), bodyMat); // B pillar
     bp.position.set(0, (D.roof + 0.95) / 2, (b + c) / 2 + 0.1); g.add(bp);
@@ -94,8 +112,7 @@ export function buildCarMesh(type, color, era = 1985, T = null) {
   if (type === 'taxi') {
     const sign = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, 0.25), mat('taxiSign'));
     sign.position.set(0, D.roof + 0.15, -0.2); g.add(sign); extras.sign = sign;
-    const ch = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.1, 2.6), mat('taxiChecker'));
-    ch.position.set(0, 0.8, 0); g.add(ch); // checker band
+    if (E.checker) { const ch = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.1, 2.6), mat('taxiChecker')); ch.position.set(0, 0.8, 0); g.add(ch); } // checker band (gone by '95)
   }
   if (type === 'police') {
     const liv = POLICE_LIVERY[era];
@@ -109,11 +126,14 @@ export function buildCarMesh(type, color, era = 1985, T = null) {
     const bar = new THREE.Group(); bar.position.set(0, D.roof + 0.1, -0.25);
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.3), mat('lightbarBase')); bar.add(base);
     const red = mat('lightbarRed'), blue = mat('lightbarBlue');
-    const lr = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.26), red); lr.position.x = -0.35; bar.add(lr);
-    const lb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.26), blue); lb.position.x = 0.35; bar.add(lb);
+    // '75: single gumball pair; '85: bar; '95: full-width low-profile bar
+    const bw = era === 1975 ? 0.3 : era === 1995 ? 0.82 : 0.55, bh = era === 1975 ? 0.24 : era === 1995 ? 0.1 : 0.14, bx = era === 1975 ? 0.22 : era === 1995 ? 0.43 : 0.35;
+    if (era === 1995) base.scale.set(1.35, 1, 1);
+    const lr = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.26), red); lr.position.x = -bx; bar.add(lr);
+    const lb = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.26), blue); lb.position.x = bx; bar.add(lb);
     g.add(bar); extras.red = red; extras.blue = blue;
   }
-  if (type === 'wagon') {
+  if (type === 'wagon' && E.wood) {
     const wood = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.04, 0.28, D.L * 0.7), mat('woodPanel'));
     wood.position.set(0, 0.62, -0.2); g.add(wood);
   }
@@ -139,7 +159,7 @@ let VID = 0;
 export class Vehicle {
   constructor(type, color, era, T) {
     this.id = ++VID;
-    this.type = type; this.def = CAR_TYPES[type];
+    this.type = type; this.def = eraDef(type, era); this.era = era;
     const m = buildCarMesh(type, color, era, T);
     Object.assign(this, { mesh: m.group, bodyMat: m.bodyMat, tailMat: m.tailMat, wheels: m.wheels, extras: m.extras, pool: m.pool, lodMesh: m.lod, nearParts: m.near, tailFar: m.tailFar });
     this.isNear = true;
@@ -251,14 +271,16 @@ export class Vehicle {
     if (this.extras.sign) this.extras.sign.material.emissiveIntensity = 0.2 + night * 1.2;
   }
 }
+// Street mix per era: '75 land yachts and wagons, '85 baseline, '95 compacts and minivans
+const CIV_MIX = {
+  1975: [['taxi', 0.3], ['sedan', 0.25], ['wagon', 0.15], ['coupe', 0.15], ['compact', 0.07], ['van', 0.08]],
+  1985: [['taxi', 0.28], ['sedan', 0.27], ['wagon', 0.13], ['compact', 0.14], ['van', 0.1], ['coupe', 0.08]],
+  1995: [['taxi', 0.28], ['sedan', 0.32], ['compact', 0.2], ['van', 0.14], ['coupe', 0.06]],
+};
 export function randomCivType(era) {
-  const r = Math.random();
-  if (r < 0.28) return 'taxi';
-  if (r < 0.55) return 'sedan';
-  if (r < 0.68) return era === 1995 ? 'sedan' : 'wagon';
-  if (r < 0.82) return 'compact';
-  if (r < 0.92) return 'van';
-  return 'coupe';
+  let r = Math.random();
+  for (const [t, w] of CIV_MIX[era] || CIV_MIX[1985]) { r -= w; if (r <= 0) return t; }
+  return 'sedan';
 }
 export function civColor(type, era) {
   if (type === 'taxi') return '#e8b818';

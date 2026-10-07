@@ -123,10 +123,26 @@ export class Game {
     if (p.phone) { p.phone.busy = null; p.phone = null; }
     p.removed = true;
   }
-  nearestPhone(x, z, maxD) {
+  // Era phone infrastructure: '75 corner police call boxes ring the precinct directly (short call);
+  // payphones are vandalised most in the '80s; by '95 some witnesses carry cell phones (cellRate).
+  nearestPhone(x, z, maxD, tried = null) {
     let best = null, bd = maxD;
-    for (const ph of this.city.payphones) { if (ph.busy) continue; const d = Math.hypot(ph.x - x, ph.z - z); if (d < bd) { bd = d; best = ph; } }
+    const lists = this.era === 1975 ? [this.city.payphones, this.city.callboxes] : [this.city.payphones];
+    for (const list of lists) for (const ph of list) {
+      if (ph.busy || (tried && tried.has(ph))) continue;
+      const d = Math.hypot(ph.x - x, ph.z - z); if (d < bd) { bd = d; best = ph; }
+    }
     return best;
+  }
+  phoneBroken(ph) {
+    if (ph.callbox) return false;
+    const h = Math.abs(Math.sin(ph.x * 12.9898 + ph.z * 78.233 + this.era * 0.37) * 43758.5453) % 1;
+    return h < ({ 1975: 0.15, 1985: 0.25, 1995: 0.08 }[this.era] ?? 0.2);
+  }
+  cellRate(x, z) {
+    if (this.era === 1995) { const k = this.district(x, z).name; return k === 'midtown' || k === 'eastside' || k === 'garment' ? 0.4 : 0.22; }
+    if (this.era === 1985) return this.district(x, z).name === 'midtown' ? 0.04 : 0; // the odd yuppie brick phone
+    return 0;
   }
   district(x, z) {
     const bx = clamp(Math.floor(x / L.PX), 0, L.NBX - 1), bz = clamp(Math.floor(z / L.PZ), 0, L.NBZ - 1);

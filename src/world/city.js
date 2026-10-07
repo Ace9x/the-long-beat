@@ -53,7 +53,7 @@ export class City {
     this.scene = scene; this.T = T;
     this.root = new THREE.Group(); scene.add(this.root);
     this.chunks = [];
-    this.payphones = []; this.vents = []; this.subways = []; this.lamps = []; this.signals = [];
+    this.payphones = []; this.callboxes = []; this.vents = []; this.subways = []; this.lamps = []; this.signals = [];
     this.R = mulberry32(42);
     this.makeMaterials();
     this.makePropGeos();
@@ -70,7 +70,7 @@ export class City {
 
   makePropGeos() {
     this.PG = {
-      lamp: P.lampPole(), tpole: P.trafficPole(), shead: P.signalHead(), hydrant: P.hydrant(), phone: P.payphone(),
+      lamp: P.lampPole(), tpole: P.trafficPole(), shead: P.signalHead(), hydrant: P.hydrant(), phone: P.payphone(), callbox: P.callBox(),
       trash: P.trashCan(), news: P.newsBox(), mail: P.mailBox(), bags: P.bagPile(), tree: P.tree(), stack: P.steamStack(),
       bench: P.bench(), wtower: P.waterTower(), subway: P.subwayEntrance(), manhole: P.manhole(),
       bulb: new THREE.BoxGeometry(0.7, 0.06, 0.32), sbulb: new THREE.SphereGeometry(0.12, 6, 4), globe: new THREE.SphereGeometry(0.2, 8, 6),
@@ -398,6 +398,8 @@ export class City {
       const h = hash2(bx * 4 + k, bz * 9);
       if (h < 0.45) { const px = x + (k % 2 ? -1.6 : 1.6); addInst('phone', px, y, z, k % 2 ? Math.PI / 2 : -Math.PI / 2); this.payphones.push({ x: px + (k % 2 ? 0.7 : -0.7), z, px, pz: z, busy: null }); }
       else if (h < 0.6) addInst('mail', x + (k % 2 ? -1.2 : 1.2), y, z, 0);
+      // police call boxes (1975 only; the chunk toggles them per era) on the opposite corner of the curb
+      if (hash2(bx * 3 + k, bz * 13) < 0.3) { const cx = x + (k % 2 ? -0.4 : 0.4), cz = z + (k < 2 ? 2.6 : -2.6); addInst('callbox', cx, y, cz, k < 2 ? Math.PI : 0); this.callboxes.push({ x: cx, z: cz + (k < 2 ? -0.6 : 0.6), px: cx, pz: cz, busy: null, callbox: true }); }
       if (hash2(bz * 5 + k, bx) < 0.6) addInst('trash', x, y, z + (k < 2 ? 1.5 : -1.5));
       if (hash2(bz + k, bx * 7) < 0.35) addInst('news', x + (k % 2 ? -2.4 : 2.4), y, z, k < 2 ? Math.PI : 0);
     });
@@ -456,12 +458,13 @@ export class City {
       if (k === 'graffiti' || k === 'graffiti2' || k === 'mark') chunk.detail.add(mesh); else chunk.group.add(mesh);
     }
     for (const [k, { list, detail }] of inst) {
-      const im = new THREE.InstancedMesh(this.PG[k], mat('props'), list.length);
+      const im = new THREE.InstancedMesh(this.PG[k], mat(k === 'callbox' ? 'callBox' : 'props'), list.length);
       list.forEach((m, i) => im.setMatrixAt(i, m));
       im.computeBoundingSphere();
       im.castShadow = k === 'tree' || k === 'wtower' || k === 'lamp';
       im.receiveShadow = false;
       if (k === 'bags') chunk.bags = im;
+      if (k === 'callbox') chunk.callboxes = im;
       (detail ? chunk.detail : chunk.group).add(im);
       if (k === 'lamp') { // emissive bulbs under the heads
         const bm = new THREE.InstancedMesh(this.PG.bulb, mat('lampBulb'), list.length);
@@ -611,6 +614,7 @@ export class City {
       c.detail.visible = dd < 120;
       if (c.graffitiHeavy) c.graffitiHeavy.visible = era !== 1995;
       if (c.bags) c.bags.visible = era !== 1995;
+      if (c.callboxes) c.callboxes.visible = era === 1975;
       if (doSignals && c.signals && dd < 150) this.updateSignals(c.signals, t);
     }
   }
