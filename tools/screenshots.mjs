@@ -1,0 +1,54 @@
+// Scenario screenshots via deterministic stepping: node tools/screenshots.mjs [baseUrl] [only]
+import { chromium } from 'playwright';
+const base = process.argv[2] || 'http://localhost:4185/';
+const only = process.argv[3] || '';
+const out = 'screenshots/';
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const errs = [];
+async function open() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); else if (m.text().startsWith('[dbg]')) console.log(m.text()); });
+  page.on('pageerror', e => errs.push('pageerror: ' + e.message + '\n' + e.stack));
+  await page.goto(base);
+  await page.waitForFunction(() => window.__dbg && window.__game.frames > 1, null, { timeout: 180000 });
+  return page;
+}
+const S = (page, js) => page.evaluate(js).then(r => { console.log(JSON.stringify(r)); return r; });
+const shot = async (page, name) => { await page.waitForTimeout(150); await page.screenshot({ path: out + name }); console.log('saved', name); };
+const run = (k) => !only || only.split(',').includes(k);
+
+if (run('title')) { const p = await open(); await p.waitForTimeout(1500); await shot(p, '00_title.png'); await p.close(); }
+if (run('street')) {
+  const p = await open();
+  await S(p, `__game.manual = true; __dbg.start(false); __dbg.hour(13.2); __dbg.cam(2.4, 0.08); __dbg.step(120)`);
+  await shot(p, '01_day_street.png');
+  await S(p, `__dbg.hour(22.4); __dbg.step(40)`);
+  await shot(p, '02_night_street.png');
+  await p.close();
+}
+if (run('drive')) {
+  const p = await open();
+  await S(p, `__game.manual = true; __dbg.start(false); __dbg.hour(19.7); __dbg.step(30); __dbg.enterNearest(); __dbg.key('KeyW'); __dbg.step(110)`);
+  await shot(p, '03_driving.png');
+  await p.close();
+}
+if (run('chase')) {
+  const p = await open();
+  await S(p, `__game.manual = true; __dbg.start(false); __dbg.hour(21.5); __dbg.step(30); __dbg.enterNearest(); __dbg.key('KeyW'); __dbg.step(40); __dbg.heat(2, 'grand theft auto'); __dbg.step(260)`);
+  await shot(p, '04_police_chase.png');
+  await p.close();
+}
+if (run('hud')) {
+  const p = await open();
+  await S(p, `__game.manual = true; __dbg.start(false); __dbg.hour(18.6); __dbg.step(40); __game.crimes.spawn('mugging'); __dbg.step(60); __game.police.escalate(0.5, 'shots fired'); __dbg.step(20)`);
+  await shot(p, '05_hud.png');
+  await p.close();
+}
+if (run('cut')) {
+  const p = await open();
+  await S(p, `__game.manual = true; __dbg.start(true); __dbg.step(100)`);
+  await shot(p, '06_cutscene.png');
+  await p.close();
+}
+console.log('--- console errors/warnings ---\n' + [...new Set(errs)].slice(0, 30).join('\n'));
+await browser.close();

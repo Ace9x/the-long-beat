@@ -1,0 +1,81 @@
+// Post-processing: bloom + film grade (vignette, grain, era color grade). Toggleable.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.06 }, uVignette: { value: 0.35 },
+    uLift: { value: new THREE.Vector3(0.02, 0.025, 0.04) }, uGain: { value: new THREE.Vector3(1.05, 1.0, 0.92) },
+    uSat: { value: 0.88 }, uContrast: { value: 1.08 }, uChroma: { value: 0.0 }, uLetterbox: { value: 0 }, uFlash: { value: 0 },
+    uRes: { value: new THREE.Vector2(1280, 720) },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVignette, uSat, uContrast, uChroma, uLetterbox, uFlash;
+    uniform vec3 uLift, uGain; uniform vec2 uRes; varying vec2 vUv;
+    float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime * 7.13) * 43758.5453); }
+    void main(){
+      vec2 uv = vUv;
+      vec3 c;
+      if (uChroma > 0.0) {
+        vec2 off = (uv - 0.5) * uChroma * 0.006;
+        c = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
+      } else c = texture2D(tDiffuse, uv).rgb;
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, uSat);
+      c = (c - 0.5) * uContrast + 0.5;
+      c = c * uGain + uLift * (1.0 - c);
+      float v = smoothstep(0.85, 0.25, length((uv - 0.5) * vec2(1.25, 1.0)));
+      c *= mix(1.0 - uVignette, 1.0, v);
+      c += (rnd(uv * uRes) - 0.5) * uGrain;
+      c = mix(c, vec3(1.0, 0.95, 0.85), uFlash);
+      if (uv.y < uLetterbox || uv.y > 1.0 - uLetterbox) c = vec3(0.0);
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }`,
+};
+
+export const ERA_GRADES = {
+  1975: { lift: [0.05, 0.035, 0.015], gain: [1.1, 1.0, 0.82], sat: 0.8, contrast: 1.1, grain: 0.09, chroma: 0, lamp: [1.0, 0.5, 0.15] },
+  1985: { lift: [0.03, 0.015, 0.05], gain: [1.06, 0.98, 1.0], sat: 0.95, contrast: 1.1, grain: 0.06, chroma: 1.2, lamp: [1.0, 0.52, 0.18] },
+  1995: { lift: [0.01, 0.025, 0.045], gain: [0.97, 1.0, 1.06], sat: 0.85, contrast: 1.04, grain: 0.03, chroma: 0, lamp: [0.95, 0.75, 0.5] },
+};
+
+export class Post {
+  constructor(renderer, scene, camera) {
+    this.renderer = renderer; this.scene = scene; this.camera = camera;
+    this.composer = new EffectComposer(renderer);
+    this.composer.addPass(new RenderPass(scene, camera));
+    const s = renderer.getSize(new THREE.Vector2());
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), 0.5, 0.55, 0.82);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+    this.grade = new ShaderPass(GradeShader);
+    this.composer.addPass(this.grade);
+    this.enabled = true; this.bloomOn = true; this.grainOn = true;
+  }
+  setEra(era) {
+    const g = ERA_GRADES[era], u = this.grade.uniforms;
+    u.uLift.value.set(...g.lift); u.uGain.value.set(...g.gain);
+    u.uSat.value = g.sat; u.uContrast.value = g.contrast; u.uChroma.value = g.chroma; this.baseGrain = g.grain;
+  }
+  setSize(w, h, pr) {
+    this.composer.setPixelRatio(pr);
+    this.composer.setSize(w, h);
+    this.bloom.resolution.set(w / 2, h / 2);
+    this.grade.uniforms.uRes.value.set(w, h);
+  }
+  render(dt, night) {
+    if (!this.enabled) { this.renderer.render(this.scene, this.camera); return; }
+    const u = this.grade.uniforms;
+    u.uTime.value += dt;
+    u.uGrain.value = this.grainOn ? this.baseGrain * (1 + night * 0.6) : 0;
+    this.bloom.enabled = this.bloomOn;
+    this.bloom.strength = 0.25 + night * 0.55;
+    this.bloom.threshold = 0.85 - night * 0.15;
+    this.composer.render(dt);
+  }
+}
