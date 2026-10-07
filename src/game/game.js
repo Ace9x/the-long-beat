@@ -43,7 +43,7 @@ export class Game {
     const r = this.renderer = this.look.renderer;
     this.sky = this.look.sky; this.post = this.look.post;
     setAniso(Math.min(8, r.capabilities.getMaxAnisotropy()));
-    this.T = buildTextures();
+    this.T = buildTextures(); this.look.materials.setTextures(this.T);
     setCarGlowTexture(this.T.glow);
     this.city = new City(this.scene, this.T);
     this.train = new Train(this.scene, this.city, this.T);

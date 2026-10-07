@@ -1,15 +1,14 @@
 // Graffiti-covered elevated train running the 3rd Ave El with station stops.
 import * as THREE from 'three';
 import * as L from './layout.js';
-import { patchCityLight } from './citylight.js';
+import { mat } from '../render/registry.js';
 
 export class Train {
   constructor(scene, city, T) {
     this.city = city; this.group = new THREE.Group(); scene.add(this.group);
     const carL = 15, n = 5;
-    const body = patchCityLight(new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.5, metalness: 0.5 }));
-    const gm = patchCityLight(new THREE.MeshStandardMaterial({ map: T.graffiti, transparent: true, alphaTest: 0.1, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }));
-    this.winMat = new THREE.MeshBasicMaterial({ color: 0x222222, toneMapped: false });
+    const body = mat('trainBody'), gm = mat('trainGraffiti');
+    this.winMat = mat('trainWindow');
     for (let i = 0; i < n; i++) {
       const g = new THREE.Group();
       const b = new THREE.Mesh(new THREE.BoxGeometry(2.9, 3.2, carL - 0.6), body); b.position.y = 1.9; b.castShadow = true; g.add(b);

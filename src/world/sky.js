@@ -1,6 +1,6 @@
 // Day/night cycle: sky dome, sun/moon light, hemisphere ambient, fog, stars.
 import * as THREE from 'three';
-import { G } from './citylight.js';
+import { G } from '../render/citylight.js';
 import { clamp, lerp, smooth } from '../core/util.js';
 
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }`;

@@ -1,7 +1,7 @@
 // Procedural low-poly human: one SkinnedMesh (1 draw call) with an 11-bone rig and code-driven animation.
 import * as THREE from 'three';
+import { mat } from '../render/registry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { patchCityLight } from '../world/citylight.js';
 import { pick, rand } from '../core/util.js';
 
 const BONES = ['hips', 'spine', 'head', 'uArmL', 'lArmL', 'uArmR', 'lArmR', 'thighL', 'shinL', 'thighR', 'shinR'];
@@ -103,7 +103,7 @@ function buildGeometry(look) {
 
 let sharedMat = null;
 export function humanMaterial() {
-  if (!sharedMat) sharedMat = patchCityLight(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+  if (!sharedMat) sharedMat = mat('human');
   return sharedMat;
 }
 
@@ -132,7 +132,7 @@ export class Human {
   }
   addGun() {
     if (this.gun) return;
-    const g = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.2), new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.4, metalness: 0.6 }));
+    const g = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.09, 0.2), mat('gunMetal'));
     g.position.set(0, -0.3, 0.07);
     this.bones.lArmR.add(g); this.gun = g;
   }

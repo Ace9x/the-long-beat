@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import * as L from './layout.js';
 import * as P from './props.js';
 import { mulberry32, hash2 } from '../core/util.js';
-import { patchCityLight, G } from './citylight.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mat, getLook } from '../render/registry.js';
 
 const CHX = 3, CHZ = 5; // blocks per chunk
 const STOREFRONT_H = 4.4;
@@ -62,34 +63,10 @@ export class City {
     this.buildSkyline();
   }
 
-  makeMaterials() {
-    const T = this.T, M = {};
-    this.litFrac = { value: 0.45 };
-    this.officeFrac = { value: 0.6 };
-    M.facade = {};
-    for (const [k, f] of Object.entries(T.facades)) {
-      const m = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emis, emissive: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0 });
-      if (k === 'modern') { m.roughness = 0.35; m.metalness = 0.3; }
-      patchCityLight(m, { windows: { cols: f.cols, rows: f.rows, litFrac: k === 'modern' || k === 'deco' ? this.officeFrac : this.litFrac } });
-      M.facade[k] = m;
-    }
-    M.store = patchCityLight(new THREE.MeshStandardMaterial({ map: T.store.map, emissiveMap: T.store.emis, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.7 }));
-    M.roof = patchCityLight(new THREE.MeshStandardMaterial({ map: T.roof, vertexColors: true, roughness: 1 }));
-    M.trim = patchCityLight(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
-    M.side = patchCityLight(new THREE.MeshStandardMaterial({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
-    M.grass = patchCityLight(new THREE.MeshStandardMaterial({ map: T.grass, vertexColors: true, roughness: 1 }));
-    M.road = patchCityLight(new THREE.MeshStandardMaterial({ map: T.asphalt, roughness: 0.88, metalness: 0.0 }));
-    M.mark = patchCityLight(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    M.graffiti = patchCityLight(new THREE.MeshStandardMaterial({ map: T.graffiti, transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    M.neon = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    M.billboard = new THREE.MeshStandardMaterial({ map: T.billboards, emissiveMap: T.billboards, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.6 });
-    M.props = patchCityLight(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 }));
-    M.bulb = new THREE.MeshBasicMaterial({ color: 0xffc070, toneMapped: false });
-    M.signal = new THREE.MeshBasicMaterial({ toneMapped: false });
-    M.halo = new THREE.PointsMaterial({ map: T.glow, color: 0xff9a40, size: 9, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-    M.globe = new THREE.MeshBasicMaterial({ color: 0x7dff9a, toneMapped: false });
-    this.M = M;
-  }
+  // GB keys are material SLOTS (render/materials.js); 'f_<style>' = facade style, 'graffiti2' = heavy layer.
+  slotOf(k) { return k.startsWith('f_') ? ['facade', { style: k.slice(2) }] : k === 'graffiti2' ? ['graffiti', {}] : k === 'side' ? ['sidewalk', {}] : [k, {}]; }
+  matFor(k) { const [slot, o] = this.slotOf(k); return mat(slot, o); }
+  makeMaterials() {} // materials come from the active look's factory (see render/materials.js)
 
   makePropGeos() {
     this.PG = {
@@ -452,17 +429,26 @@ export class City {
 
   finishChunk(cx, cz, gbs, inst, halos, signalBulbs) {
     const chunk = { group: new THREE.Group(), detail: new THREE.Group(), center: new THREE.Vector3(), radius: 0, signals: null, graffitiHeavy: null };
-    const M = this.M;
+    const F = getLook().materials;
     const x0 = L.aveX(cx * CHX), x1 = L.aveX(Math.min(L.NBX, (cx + 1) * CHX)), z0 = L.stZ(cz * CHZ), z1 = L.stZ(Math.min(L.NBZ, (cz + 1) * CHZ));
     chunk.center.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     chunk.radius = Math.hypot(x1 - x0, z1 - z0) / 2 + 30;
+    // Batching seam: GBs whose slots share a look batchKey are merged into one mesh/material, with
+    // optional per-vertex atlas rects. The stylized look keeps every slot separate (1 mesh per slot).
+    const batches = new Map();
     for (const [k, g] of gbs) {
       const geo = g.build(); if (!geo) continue;
-      let mat;
-      if (k.startsWith('f_')) mat = M.facade[k.slice(2)];
-      else if (k === 'graffiti2') mat = M.graffiti;
-      else mat = M[k];
-      const mesh = new THREE.Mesh(geo, mat);
+      const [slot, o] = this.slotOf(k);
+      const fullSlot = slot + (o.style ? ':' + o.style : '');
+      const rect = F.atlasRect(fullSlot);
+      if (rect) { const n = geo.attributes.position.count, a = new Float32Array(n * 4); for (let q = 0; q < n; q++) a.set(rect, q * 4); geo.setAttribute('atlas', new THREE.BufferAttribute(a, 4)); }
+      const bk = k === 'graffiti2' ? k : F.batchKey(fullSlot);
+      if (!batches.has(bk)) batches.set(bk, { k, geos: [], material: bk === fullSlot || bk === k ? this.matFor(k) : mat(bk) });
+      batches.get(bk).geos.push(geo);
+    }
+    for (const [, { k, geos, material }] of batches) {
+      const geo = geos.length === 1 ? geos[0] : mergeGeometries(geos);
+      const mesh = new THREE.Mesh(geo, material);
       mesh.castShadow = k.startsWith('f_') || k === 'trim';
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
@@ -470,7 +456,7 @@ export class City {
       if (k === 'graffiti' || k === 'graffiti2' || k === 'mark') chunk.detail.add(mesh); else chunk.group.add(mesh);
     }
     for (const [k, { list, detail }] of inst) {
-      const im = new THREE.InstancedMesh(this.PG[k], M.props, list.length);
+      const im = new THREE.InstancedMesh(this.PG[k], mat('props'), list.length);
       list.forEach((m, i) => im.setMatrixAt(i, m));
       im.computeBoundingSphere();
       im.castShadow = k === 'tree' || k === 'wtower' || k === 'lamp';
@@ -478,14 +464,14 @@ export class City {
       if (k === 'bags') chunk.bags = im;
       (detail ? chunk.detail : chunk.group).add(im);
       if (k === 'lamp') { // emissive bulbs under the heads
-        const bm = new THREE.InstancedMesh(this.PG.bulb, M.bulb, list.length);
+        const bm = new THREE.InstancedMesh(this.PG.bulb, mat('lampBulb'), list.length);
         const off = new THREE.Matrix4().makeTranslation(2.6, 7.48, 0);
         list.forEach((m, i) => bm.setMatrixAt(i, m.clone().multiply(off)));
         bm.computeBoundingSphere();
         chunk.group.add(bm); chunk.bulbs = bm;
       }
       if (k === 'subway') {
-        const gm = new THREE.InstancedMesh(this.PG.globe, M.globe, list.length * 2);
+        const gm = new THREE.InstancedMesh(this.PG.globe, mat('subwayGlobe'), list.length * 2);
         list.forEach((m, i) => {
           gm.setMatrixAt(i * 2, m.clone().multiply(new THREE.Matrix4().makeTranslation(-0.95, 2.3, 2.1)));
           gm.setMatrixAt(i * 2 + 1, m.clone().multiply(new THREE.Matrix4().makeTranslation(0.95, 2.3, 2.1)));
@@ -496,12 +482,12 @@ export class City {
     if (halos.length) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(halos, 3));
-      const pts = new THREE.Points(g, M.halo); pts.frustumCulled = true; g.computeBoundingSphere();
+      const pts = new THREE.Points(g, mat('lampHalo')); pts.frustumCulled = true; g.computeBoundingSphere();
       chunk.group.add(pts);
     }
     if (signalBulbs.length) {
       const n = signalBulbs.length * 3;
-      const sm = new THREE.InstancedMesh(this.PG.sbulb, M.signal, n);
+      const sm = new THREE.InstancedMesh(this.PG.sbulb, mat('signalBulb'), n);
       const m = new THREE.Matrix4();
       signalBulbs.forEach((s, k) => {
         for (let b = 0; b < 3; b++) { m.makeTranslation(s.x, s.y + 0.33 - b * 0.33, s.z); sm.setMatrixAt(k * 3 + b, m); sm.setColorAt(k * 3 + b, new THREE.Color(0x111111)); }
@@ -517,14 +503,13 @@ export class City {
   }
 
   buildGround() {
-    const M = this.M;
     // asphalt everywhere on land
     const w = L.CITY_MAX_X - L.CITY_MIN_X, d = L.CITY_MAX_Z - L.CITY_MIN_Z;
     const roadW = L.aveX(L.NBX) + L.AW, roadD = L.stZ(L.NBZ) + L.SWD;
     const rg = new THREE.PlaneGeometry(roadW, roadD);
     rg.rotateX(-Math.PI / 2);
     const uv = rg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * roadW / 9, uv.getY(i) * roadD / 9);
-    const road = new THREE.Mesh(rg, M.road);
+    const road = new THREE.Mesh(rg, mat('road'));
     road.position.set(L.aveX(L.NBX) / 2, 0, L.stZ(L.NBZ) / 2);
     road.receiveShadow = true;
     this.scene.add(road);
@@ -535,7 +520,7 @@ export class City {
     gb.box(ax1, L.CITY_MAX_X, L.CITY_MIN_Z, L.CITY_MAX_Z, -3, L.CURB_H, c, 3, 3);
     gb.box(ax0, ax1, L.CITY_MIN_Z, az0, -3, L.CURB_H, c, 3, 3);
     gb.box(ax0, ax1, az1, L.CITY_MAX_Z, -3, L.CURB_H, c, 3, 3);
-    const prom = new THREE.Mesh(gb.build(), M.side); prom.receiveShadow = true; this.scene.add(prom);
+    const prom = new THREE.Mesh(gb.build(), mat('sidewalk')); prom.receiveShadow = true; this.scene.add(prom);
     // railing along the water
     const rail = new GB(), rc = [0.2, 0.22, 0.2];
     const e = 0.4;
@@ -543,7 +528,7 @@ export class City {
     rail.box(L.CITY_MAX_X - 0.1, L.CITY_MAX_X, L.CITY_MIN_Z, L.CITY_MAX_Z, L.CURB_H, 1.1, rc);
     rail.box(L.CITY_MIN_X, L.CITY_MAX_X, L.CITY_MIN_Z, L.CITY_MIN_Z + 0.1, L.CURB_H, 1.1, rc);
     rail.box(L.CITY_MIN_X, L.CITY_MAX_X, L.CITY_MAX_Z - 0.1, L.CITY_MAX_Z, L.CURB_H, 1.1, rc);
-    this.scene.add(new THREE.Mesh(rail.build(), M.trim));
+    this.scene.add(new THREE.Mesh(rail.build(), mat('trim')));
     // piers on the west side
     const pier = new GB();
     for (let k = 0; k < 6; k++) {
@@ -551,9 +536,9 @@ export class City {
       pier.box(L.CITY_MIN_X - 70, L.CITY_MIN_X, z - 9, z + 9, -3, 1.0, [0.45, 0.4, 0.35], 4, 4);
       pier.box(L.CITY_MIN_X - 62, L.CITY_MIN_X - 6, z - 7, z + 7, 1.0, 8, [0.55, 0.5, 0.45], 4, 4);
     }
-    const pm = new THREE.Mesh(pier.build(), M.trim); this.scene.add(pm);
+    const pm = new THREE.Mesh(pier.build(), mat('trim')); this.scene.add(pm);
     // water
-    this.water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000, 1, 1), makeWaterMaterial());
+    this.water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000, 1, 1), mat('water'));
     this.water.rotation.x = -Math.PI / 2; this.water.position.set(L.aveX(6), -1.0, L.stZ(15));
     this.scene.add(this.water);
   }
@@ -587,7 +572,7 @@ export class City {
       gb.box(x + 5.4, x + 9.6, z - 25, z + 25, deckY + 4.2, deckY + 4.5, [0.25, 0.3, 0.27], 4, 4);
       this.elStations.push(z);
     }
-    const mesh = new THREE.Mesh(gb.build(), this.M.trim); mesh.castShadow = true; mesh.receiveShadow = true;
+    const mesh = new THREE.Mesh(gb.build(), mat('trim')); mesh.castShadow = true; mesh.receiveShadow = true;
     this.scene.add(mesh);
     this.elDeckY = deckY;
   }
@@ -612,20 +597,12 @@ export class City {
       const st = R() < 0.3 ? 'modern' : R() < 0.6 ? 'prewar' : 'tenement';
       put(st, x, z, 15 + R() * 30, 15 + R() * 30, st === 'modern' ? 40 + R() * 100 : 10 + R() * 30);
     }
-    for (const [s, g] of Object.entries(gbs)) this.scene.add(new THREE.Mesh(g.build(), this.M.facade[s]));
+    for (const [s, g] of Object.entries(gbs)) this.scene.add(new THREE.Mesh(g.build(), mat('facade', { style: s })));
   }
 
   // ---------------------------------------------------------------------------------------------
   update(camPos, t, night, drawDist, era) {
-    const M = this.M;
-    M.store.emissiveIntensity = 0.15 + night * 1.6;
-    M.billboard.emissiveIntensity = night * 0.9;
-    M.neon.color.setScalar(0.35 + night * 1.4);
-    M.bulb.color.setRGB(1, 0.7, 0.4).multiplyScalar(0.25 + night * 2.2);
-    M.halo.opacity = night * 0.55;
-    M.globe.color.setRGB(0.4, 1, 0.55).multiplyScalar(0.4 + night * 1.5);
-    this.litFrac.value = 0.25 + night * 0.25;
-    this.officeFrac.value = 0.15 + night * 0.45;
+    // emissive response of world materials is owned by the look (materials.update)
     this._sigT = (this._sigT || 0) + 1;
     const doSignals = this._sigT % 6 === 0;
     for (const c of this.chunks) {
@@ -652,23 +629,3 @@ export class City {
   }
 }
 
-function makeWaterMaterial() {
-  const m = new THREE.MeshStandardMaterial({ color: 0x0d2224, roughness: 0.18, metalness: 0.6 });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = G.uTime;
-    sh.uniforms.uNight = G.uNight;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWW = (modelMatrix * vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW; uniform float uTime; uniform float uNight;')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec2 q = vWW.xz * 0.15;
-        float w1 = sin(q.x * 3.1 + uTime * 1.3) * cos(q.y * 2.3 - uTime * 0.9);
-        float w2 = sin(q.x * 7.3 - uTime * 2.1 + q.y * 5.1);
-        vec3 wn = normalize(vec3(w1 * 0.12 + w2 * 0.05, 1.0, w2 * 0.1));
-        normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float sp = pow(max(0.0, sin(vWW.x * 0.9 + uTime) * sin(vWW.z * 1.1 - uTime * 1.2)), 24.0);
-        totalEmissiveRadiance += vec3(1.0, 0.6, 0.25) * sp * uNight * 0.35;`);
-  };
-  return m;
-}

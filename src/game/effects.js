@@ -1,19 +1,6 @@
 // Pooled particles (one draw call per texture) + bullet tracers + muzzle flash light.
 import * as THREE from 'three';
-
-const VS = `
-attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
-varying float vAlpha; varying vec3 vColor; varying float vFog;
-uniform float uScale;
-void main(){
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = aSize * uScale / max(0.5, -mv.z);
-  gl_Position = projectionMatrix * mv;
-  vAlpha = aAlpha; vColor = aColor; vFog = clamp(-mv.z / 260.0, 0.0, 1.0);
-}`;
-const FS = `
-uniform sampler2D uMap; varying float vAlpha; varying vec3 vColor; varying float vFog;
-void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vColor * t.rgb, t.a * vAlpha * (1.0 - vFog)); }`;
+import { mat } from '../render/registry.js';
 
 export class Particles {
   constructor(scene, tex, n = 600, additive = false) {
@@ -25,7 +12,7 @@ export class Particles {
     g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1));
     g.setAttribute('aColor', new THREE.BufferAttribute(this.col, 3));
     this.geo = g;
-    this.mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uMap: { value: tex }, uScale: { value: 400 } }, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    this.mat = mat('fxParticles', { map: tex, additive });
     this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false;
     scene.add(this.points);
     this.p = Array.from({ length: n }, () => ({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, s0: 1, s1: 1, a: 1, drag: 0, grav: 0 }));
@@ -64,7 +51,7 @@ export class Effects {
     g.setAttribute('position', new THREE.BufferAttribute(this.tpos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.tcol, 3));
     this.tgeo = g;
-    const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const lines = new THREE.LineSegments(g, mat('tracer'));
     lines.frustumCulled = false; scene.add(lines);
     this.flash = new THREE.PointLight(0xffc070, 0, 14, 2); scene.add(this.flash); this.flashT = 0;
     this.ventT = 0;

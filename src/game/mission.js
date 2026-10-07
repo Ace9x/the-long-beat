@@ -1,5 +1,6 @@
 // Vertical slice story mission (design doc §7 #13): "BUY AND BUST" — 1985, Chapter 2.
 import * as THREE from 'three';
+import { mat as mkMat } from '../render/registry.js';
 import * as L from '../world/layout.js';
 import { Ped } from '../ai/peds.js';
 import { randomLook } from '../entities/human.js';
@@ -13,9 +14,9 @@ export class Mission {
     this.g = game; this.step = 'idle'; this.busy = false; this.marker = null; this.objective = ''; this.t = 0;
     this.buyPos = { x: L.aveX(BUY.i) + L.AW / 2 + 2.2, z: L.stZ(BUY.j) + L.SWD / 2 + 9 };
     const geo = new THREE.CylinderGeometry(1.4, 1.4, 60, 16, 1, true);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const mat = mkMat('markerBeam');
     this.beam = new THREE.Mesh(geo, mat); this.beam.position.y = 30; this.beam.visible = false; game.scene.add(this.beam);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.6, 24), new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: 0.8, toneMapped: false, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.6, 24), mkMat('markerRing'));
     ring.rotation.x = -Math.PI / 2; this.ring = ring; ring.visible = false; game.scene.add(ring);
   }
   setMarker(x, z) { this.marker = x == null ? null : { x, z }; this.beam.visible = this.ring.visible = x != null; if (x != null) { this.beam.position.x = this.ring.position.x = x; this.beam.position.z = this.ring.position.z = z; this.ring.position.y = 0.2; } }

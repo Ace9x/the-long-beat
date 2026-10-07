@@ -1,7 +1,7 @@
 // Procedural boxy period cars + arcade vehicle physics (drift, collisions, damage).
 import * as THREE from 'three';
+import { mat } from '../render/registry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { patchCityLight } from '../world/citylight.js';
 import { resolveCircle } from '../world/layout.js';
 import { clamp, angleWrap, pick } from '../core/util.js';
 
@@ -25,9 +25,6 @@ export const POLICE_LIVERY = {
   1995: { body: '#f4f4f4', stripe: '#1d3f8a', roof: '#f4f4f4' },
 };
 
-const glassMat = patchCityLight(new THREE.MeshStandardMaterial({ color: 0x1b2632, roughness: 0.08, metalness: 0.9 }));
-const darkMat = patchCityLight(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.4 }));
-const headMat = new THREE.MeshBasicMaterial({ color: 0xfff2d0, toneMapped: false });
 const wheelGeo = (() => {
   const t = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 12); t.rotateZ(Math.PI / 2);
   const h = new THREE.CylinderGeometry(0.2, 0.2, 0.27, 10); h.rotateZ(Math.PI / 2);
@@ -79,7 +76,7 @@ export function buildCarMesh(type, color, era = 1985, T = null) {
   const D = CAR_TYPES[type];
   const G = carGeometries(type);
   const g = new THREE.Group();
-  const bodyMat = patchCityLight(new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.35 }));
+  const bodyMat = mat('carPaint', { color }), glassMat = mat('carGlass'), darkMat = mat('carTrim'), headMat = mat('carHeadlight');
   const body = new THREE.Mesh(G.body, bodyMat); body.castShadow = true; g.add(body);
   const cabin = new THREE.Mesh(G.cabin, glassMat); cabin.castShadow = true; g.add(cabin);
   if (!D.van) { // roof skin over glass
@@ -91,33 +88,33 @@ export function buildCarMesh(type, color, era = 1985, T = null) {
   }
   g.add(new THREE.Mesh(G.details, darkMat));
   const head = new THREE.Mesh(G.hl, headMat); g.add(head);
-  const tailMat = new THREE.MeshBasicMaterial({ color: 0x550000, toneMapped: false });
+  const tailMat = mat('carTaillight');
   g.add(new THREE.Mesh(G.tl, tailMat));
   const extras = {};
   if (type === 'taxi') {
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, 0.25), new THREE.MeshStandardMaterial({ map: T?.taxiSign, emissiveMap: T?.taxiSign, emissive: 0xffffff, emissiveIntensity: 0.3 }));
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, 0.25), mat('taxiSign'));
     sign.position.set(0, D.roof + 0.15, -0.2); g.add(sign); extras.sign = sign;
-    const ch = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.1, 2.6), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.1, 2.6), mat('taxiChecker'));
     ch.position.set(0, 0.8, 0); g.add(ch); // checker band
   }
   if (type === 'police') {
     const liv = POLICE_LIVERY[era];
     bodyMat.color.set(liv.body);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.16, D.L * 0.82), patchCityLight(new THREE.MeshStandardMaterial({ color: liv.stripe, roughness: 0.5 })));
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.16, D.L * 0.82), mat('policeStripe', { color: liv.stripe }));
     stripe.position.set(0, 0.76, 0); g.add(stripe);
     if (T?.policeDoor) for (const s of [-1, 1]) {
-      const d = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.27), patchCityLight(new THREE.MeshStandardMaterial({ map: T.policeDoor, roughness: 0.5 })));
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.27), mat('policeDoor'));
       d.position.set(s * (D.W / 2 + 0.05), 0.95, 0.05); d.rotation.y = s * Math.PI / 2; g.add(d);
     }
     const bar = new THREE.Group(); bar.position.set(0, D.roof + 0.1, -0.25);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.3), new THREE.MeshStandardMaterial({ color: 0x222222 })); bar.add(base);
-    const red = new THREE.MeshBasicMaterial({ color: 0x400000, toneMapped: false }), blue = new THREE.MeshBasicMaterial({ color: 0x000040, toneMapped: false });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.3), mat('lightbarBase')); bar.add(base);
+    const red = mat('lightbarRed'), blue = mat('lightbarBlue');
     const lr = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.26), red); lr.position.x = -0.35; bar.add(lr);
     const lb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 0.26), blue); lb.position.x = 0.35; bar.add(lb);
     g.add(bar); extras.red = red; extras.blue = blue;
   }
   if (type === 'wagon') {
-    const wood = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.04, 0.28, D.L * 0.7), patchCityLight(new THREE.MeshStandardMaterial({ color: '#6b4426', roughness: 0.8 })));
+    const wood = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.04, 0.28, D.L * 0.7), mat('woodPanel'));
     wood.position.set(0, 0.62, -0.2); g.add(wood);
   }
   // wheels
@@ -129,7 +126,7 @@ export function buildCarMesh(type, color, era = 1985, T = null) {
   // headlight pool on the ground (night)
   let pool = null;
   if (glowTex) {
-    pool = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 11), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    pool = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 11), mat('headlightPool'));
     pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.05, D.L / 2 + 5.5); g.add(pool);
   }
   const near = [...g.children];

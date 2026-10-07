@@ -2,7 +2,7 @@
 // Lamp positions follow the same formula used to place the lamp-post meshes (see city.js),
 // so every lit surface (roads, facades, cars, people) gets orange pools at night for ~free.
 import * as THREE from 'three';
-import { PX, PZ, CITY_MIN_X, CITY_MAX_X, CITY_MIN_Z, CITY_MAX_Z } from './layout.js';
+import { PX, PZ, CITY_MIN_X, CITY_MAX_X, CITY_MIN_Z, CITY_MAX_Z } from '../world/layout.js';
 
 export const G = { // global uniforms shared by all patched materials
   uNight: { value: 0 },
