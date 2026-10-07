@@ -85,11 +85,37 @@ export class Driver {
     const sp = c.fwdSpeed;
     // reverse when stuck
     if (this.reverseT > 0) {
-      this.reverseT -= dt; c.throttle = -1; c.steer = -Math.sign(err) || 1; c.handbrake = false; return;
+      this.reverseT -= dt; c.throttle = -1; c.steer = this.revSteer ?? (-Math.sign(err) || 1); c.handbrake = false; c.brake = 0; return;
     }
     if (Math.abs(sp) < 1.2 && Math.abs(c.throttle) > 0.5) this.stuckT += dt; else this.stuckT = Math.max(0, this.stuckT - dt);
-    if (this.stuckT > 1.4) { this.stuckT = 0; this.reverseT = 1.2; return; }
+    // progress watchdog: not getting closer while slow = wedged (against a pole, car, corner)
+    this.progT = (this.progT || 0) + dt;
+    if (this.progT > 2.5) {
+      const noProgress = this.lastD !== undefined && this.lastD - d < 2 && d > this.arrive + 6 && c.speed < 3 && this.mode !== 'stop';
+      this.lastD = d; this.progT = 0;
+      if (noProgress) this.stuckT = 99;
+    }
+    if (this.stuckT > 1.4) {
+      this.stuckT = 0; this.stuckEvents = (this.stuckEvents || 0) + 1;
+      this.fails = (this.fails || []).filter(t => world && world.time - t < 20); if (world) this.fails.push(world.time);
+      if (this.fails.length >= 3 && world && !world.inView(c.x, c.z, 4)) { this.recover(tx, tz); this.fails.length = 0; return; }
+      // reverse away from whichever side is blocked
+      const lb = this.probe(0.7, 4), rb = this.probe(-0.7, 4);
+      this.revSteer = lb && !rb ? 1 : rb && !lb ? -1 : (-Math.sign(err) || 1);
+      this.reverseT = 1.3; return;
+    }
     c.steer = clamp(err * 2.2, -1, 1);
+    // building look-ahead: steer toward open road before hitting a wall/corner
+    if (sp > 3) {
+      const look = 4 + sp * 0.35;
+      if (this.probe(0, look) || this.probe(0.25, look * 0.8) || this.probe(-0.25, look * 0.8)) {
+        const lFree = !this.probe(0.7, 7), rFree = !this.probe(-0.7, 7);
+        if (lFree && !rFree) c.steer = 1; else if (rFree && !lFree) c.steer = -1;
+        else if (!lFree && !rFree) { c.throttle = -1; c.steer = clamp(err * 2.2, -1, 1); return; }
+        this.wallT = 0.4;
+      }
+    }
+    if (this.wallT > 0) this.wallT -= dt;
     const sharp = Math.abs(err);
     let targetSpeed = this.maxSpeed;
     if (sharp > 0.5) targetSpeed = Math.min(targetSpeed, 9 + (1.2 - Math.min(1.2, sharp)) * 15);
@@ -107,6 +133,15 @@ export class Driver {
         if (f > 0 && f < 14) { const side = ox * -fz + oz * fx; c.steer = clamp(c.steer + (side > 0 ? -0.6 : 0.6), -1, 1); }
       }
     }
+  }
+  probe(ang, d) { const c = this.car, a = c.h + ang; return L.isSolid(c.x + Math.sin(a) * d, c.z + Math.cos(a) * d); }
+  // Out-of-view recovery (open-world staple): snap onto the nearest road axis, facing the goal.
+  recover(tx, tz) {
+    const c = this.car;
+    const i = clamp(Math.round(c.x / L.PX), 0, L.NBX), j = clamp(Math.round(c.z / L.PZ), 0, L.NBZ);
+    const dAve = Math.abs(c.x - L.aveX(i)), dSt = Math.abs(c.z - L.stZ(j));
+    if (dAve < dSt) { c.x = L.aveX(i); c.h = tz > c.z ? 0 : Math.PI; } else { c.z = L.stZ(j); c.h = tx > c.x ? Math.PI / 2 : -Math.PI / 2; }
+    c.vx = c.vz = 0; c.w = 0; this.reverseT = 0; this.recovered = (this.recovered || 0) + 1; this.wps = []; this.replanT = 0;
   }
   get arrived() { return Math.hypot(this.target.x - this.car.x, this.target.z - this.car.z) < this.arrive + 2; }
 }
