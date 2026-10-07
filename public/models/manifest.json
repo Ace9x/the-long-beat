@@ -1,0 +1,5 @@
+{
+  "_doc": "Drop-in glTF/GLB models. Empty = procedural cars/people. Format documented in src/render/models.js and README (Models). Example: \"vehicles\": {\"sedan\": {\"1975\": {\"url\": \"models/cars/sedan75.glb\", \"yaw\": 0}}}, \"humans\": {\"civ\": [{\"url\": \"models/people/civ_a.glb\", \"clips\": {\"idle\": \"Idle\", \"walk\": \"Walk\", \"run\": \"Run\"}}]}",
+  "vehicles": {},
+  "humans": {}
+}

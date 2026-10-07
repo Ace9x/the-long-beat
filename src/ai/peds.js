@@ -1,6 +1,7 @@
 // Crowd pedestrians: sidewalk rings, crosswalks w/ walk signals, reactions, witnesses → payphones.
 import * as L from '../world/layout.js';
 import { Human, randomLook } from '../entities/human.js';
+import { createHuman } from '../entities/humanModel.js';
 import { clamp, rand, pick, angleWrap, dampAngle, dist } from '../core/util.js';
 
 const INSET = 2.0;
@@ -23,7 +24,7 @@ let PID = 0;
 export class Ped {
   constructor(game, look, role = 'civ') {
     this.id = ++PID; this.game = game; this.role = role;
-    this.human = new Human(look); this.look = look;
+    this.human = createHuman(look, role); this.look = look;
     game.scene.add(this.human.root);
     this.x = 0; this.z = 0; this.y = 0; this.h = 0; this.vx = 0; this.vz = 0; this.speed = 0;
     this.state = 'walk'; this.stateT = 0; this.health = 100; this.dead = false;

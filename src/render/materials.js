@@ -37,6 +37,18 @@ const PER_INSTANCE = new Set(['carPaint', 'carTaillight', 'policeStripe', 'light
 export class StylizedMaterials {
   constructor(look) { this.look = look; this.T = null; this.cache = new Map(); this.litFrac = { value: 0.45 }; this.officeFrac = { value: 0.6 }; }
   setTextures(T) { this.T = T; }
+  // Imported (glTF) materials: shared ones are patched once for the city lighting; carPaint is cloned per car
+  // and recoloured; humans' tint clones per look colour. A photoreal look can map these onto its own PBR set.
+  adopt(m, o = {}) {
+    if (Array.isArray(m)) return m.map(x => this.adopt(x, o));
+    if (!m) return m;
+    if (o.role === 'carPaint' || o.tint) {
+      const c = m.clone(); if (c.color) c.color.set(o.color ?? o.tint); c.userData.adopted = false;
+      return this.adopt(c);
+    }
+    if (!m.userData.adopted) { if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) this.look.patchMaterial(m, {}); m.userData.adopted = true; }
+    return m;
+  }
   // Era switch for signage: swaps storefront/billboard atlases on the shared materials (layout unchanged).
   setEra(era) {
     if (!this.T) return;

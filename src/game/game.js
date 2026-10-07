@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as L from '../world/layout.js';
 import { buildTextures, setAniso } from '../world/textures.js';
+import { ModelLibrary, setModels } from '../render/models.js';
 import { City } from '../world/city.js';
 import { Train } from '../world/train.js';
 import { createLook } from '../render/look.js';
@@ -44,6 +45,10 @@ export class Game {
     this.sky = this.look.sky; this.post = this.look.post;
     setAniso(Math.min(8, r.capabilities.getMaxAnisotropy()));
     this.T = buildTextures(); this.look.materials.setTextures(this.T);
+    // optional glTF cars/people (public/models/manifest.json, or ?models=<name> for manifest.<name>.json); procedural fallback
+    const mq = new URLSearchParams(location.search).get('models');
+    this.models = await new ModelLibrary().load(`models/manifest${mq ? '.' + mq.replace(/[^\w-]/g, '') : ''}.json`, document.baseURI);
+    setModels(this.models);
     setCarGlowTexture(this.T.glow);
     this.city = new City(this.scene, this.T);
     this.train = new Train(this.scene, this.city, this.T);

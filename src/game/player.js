@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as L from '../world/layout.js';
 import { Human, randomLook } from '../entities/human.js';
+import { createHuman } from '../entities/humanModel.js';
 import { clamp, damp, dampAngle, angleWrap, lerp, rand } from '../core/util.js';
 
 const COLOR_NAMES = { '#7a1a1a': 'maroon', '#1a2a4a': 'navy', '#c8c4b8': 'silver', '#2a2a2a': 'black', '#6a5a4a': 'brown', '#3a5a6a': 'blue', '#8a8a8a': 'grey', '#5a1a2a': 'burgundy', '#c0b090': 'tan', '#2a4a3a': 'green', '#e8b818': 'yellow', '#3b2a1e': 'brown', '#fff': 'white' };
@@ -10,7 +11,7 @@ const CAR_NAMES = { sedan: 'four-door sedan', coupe: 'two-door coupe', taxi: 'ye
 export class Player {
   constructor(game) {
     this.g = game;
-    this.human = new Human(randomLook('player'));
+    this.human = createHuman(randomLook('player'), 'player');
     this.human.addGun(); this.human.showGun(false);
     game.scene.add(this.human.root);
     this.pos = new THREE.Vector3(); this.vy = 0; this.yaw = 0; this.speed = 0; this.vx = 0; this.vz = 0;

@@ -6,3 +6,5 @@ export function setLook(look) { current = look; }
 export function getLook() { return current; }
 export const mat = (slot, opts) => current.materials.get(slot, opts);
 export const patch = (m, o) => current.patchMaterial(m, o);
+// glTF materials enter the active look here (paint recolour, lighting patch; a photoreal look may substitute)
+export const adoptMaterial = (m, o) => current.materials.adopt ? current.materials.adopt(m, o) : m;

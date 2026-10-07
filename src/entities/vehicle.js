@@ -1,6 +1,7 @@
 // Procedural boxy period cars + arcade vehicle physics (drift, collisions, damage).
 import * as THREE from 'three';
-import { mat } from '../render/registry.js';
+import { mat, adoptMaterial } from '../render/registry.js';
+import { models } from '../render/models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { resolveCircle } from '../world/layout.js';
 import { clamp, angleWrap, pick } from '../core/util.js';
@@ -85,7 +86,7 @@ function carGeometries(type, era = 1985) {
   const tl = mergeGeometries([boxAt(0.45, 0.14, 0.04, -W / 2 + 0.32, 0.72, -L - 0.03), boxAt(0.45, 0.14, 0.04, W / 2 - 0.32, 0.72, -L - 0.03)].map(g => { g.deleteAttribute('uv'); return g; }));
   const lod = mergeGeometries([body.clone(), cabin.clone()]); // 1-draw-call far LOD
   const r = { body, cabin, details, hl, tl, lod };
-  geoCache.set(type, r);
+  geoCache.set(key, r);
   return r;
 }
 
@@ -108,35 +109,7 @@ export function buildCarMesh(type, color, era = 1985, T = null) {
   const head = new THREE.Mesh(G.hl, headMat); g.add(head);
   const tailMat = mat('carTaillight');
   g.add(new THREE.Mesh(G.tl, tailMat));
-  const extras = {};
-  if (type === 'taxi') {
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, 0.25), mat('taxiSign'));
-    sign.position.set(0, D.roof + 0.15, -0.2); g.add(sign); extras.sign = sign;
-    if (E.checker) { const ch = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.1, 2.6), mat('taxiChecker')); ch.position.set(0, 0.8, 0); g.add(ch); } // checker band (gone by '95)
-  }
-  if (type === 'police') {
-    const liv = POLICE_LIVERY[era];
-    bodyMat.color.set(liv.body);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.16, D.L * 0.82), mat('policeStripe', { color: liv.stripe }));
-    stripe.position.set(0, 0.76, 0); g.add(stripe);
-    if (T?.policeDoor) for (const s of [-1, 1]) {
-      const d = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.27), mat('policeDoor'));
-      d.position.set(s * (D.W / 2 + 0.05), 0.95, 0.05); d.rotation.y = s * Math.PI / 2; g.add(d);
-    }
-    const bar = new THREE.Group(); bar.position.set(0, D.roof + 0.1, -0.25);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.3), mat('lightbarBase')); bar.add(base);
-    const red = mat('lightbarRed'), blue = mat('lightbarBlue');
-    // '75: single gumball pair; '85: bar; '95: full-width low-profile bar
-    const bw = era === 1975 ? 0.3 : era === 1995 ? 0.82 : 0.55, bh = era === 1975 ? 0.24 : era === 1995 ? 0.1 : 0.14, bx = era === 1975 ? 0.22 : era === 1995 ? 0.43 : 0.35;
-    if (era === 1995) base.scale.set(1.35, 1, 1);
-    const lr = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.26), red); lr.position.x = -bx; bar.add(lr);
-    const lb = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.26), blue); lb.position.x = bx; bar.add(lb);
-    g.add(bar); extras.red = red; extras.blue = blue;
-  }
-  if (type === 'wagon' && E.wood) {
-    const wood = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.04, 0.28, D.L * 0.7), mat('woodPanel'));
-    wood.position.set(0, 0.62, -0.2); g.add(wood);
-  }
+  const extras = addTypeExtras(g, type, era, D, D.roof, bodyMat, T);
   // wheels
   const wheels = [];
   const wz = 1.62 * D.L / 5.3;
@@ -155,12 +128,98 @@ export function buildCarMesh(type, color, era = 1985, T = null) {
   return { group: g, bodyMat, tailMat, wheels, extras, pool, lod, near, tailFar };
 }
 
+// type dressing shared by procedural and glTF cars: taxi roof sign + checker band, police livery/lightbar, wagon wood
+function addTypeExtras(g, type, era, D, roofY, bodyMat, T, o = {}) {
+  const E = D.E, extras = {};
+  D = { ...D, roof: roofY };
+  if (type === 'taxi' && o.taxiSign !== false) {
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, 0.25), mat('taxiSign'));
+    sign.position.set(0, D.roof + 0.15, -0.2); g.add(sign); extras.sign = sign;
+    if (E.checker) { const ch = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.1, 2.6), mat('taxiChecker')); ch.position.set(0, 0.8, 0); g.add(ch); } // checker band (gone by '95)
+  }
+  if (type === 'police') {
+    const liv = POLICE_LIVERY[era];
+    if (bodyMat) bodyMat.color.set(liv.body);
+    if (o.lightbar === false) { extras.red = o.red || mat('lightbarRed'); extras.blue = o.blue || mat('lightbarBlue'); return extras; }
+    if (!o.model) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.05, 0.16, D.L * 0.82), mat('policeStripe', { color: liv.stripe }));
+    stripe.position.set(0, 0.76, 0); g.add(stripe);
+    if (T?.policeDoor) for (const s of [-1, 1]) {
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.27), mat('policeDoor'));
+      d.position.set(s * (D.W / 2 + 0.05), 0.95, 0.05); d.rotation.y = s * Math.PI / 2; g.add(d);
+    }
+    } // model cars carry their own livery
+    const bar = new THREE.Group(); bar.position.set(0, D.roof + 0.1, -0.25);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.3), mat('lightbarBase')); bar.add(base);
+    const red = mat('lightbarRed'), blue = mat('lightbarBlue');
+    // '75: single gumball pair; '85: bar; '95: full-width low-profile bar
+    const bw = era === 1975 ? 0.3 : era === 1995 ? 0.82 : 0.55, bh = era === 1975 ? 0.24 : era === 1995 ? 0.1 : 0.14, bx = era === 1975 ? 0.22 : era === 1995 ? 0.43 : 0.35;
+    if (era === 1995) base.scale.set(1.35, 1, 1);
+    const lr = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.26), red); lr.position.x = -bx; bar.add(lr);
+    const lb = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.26), blue); lb.position.x = bx; bar.add(lb);
+    g.add(bar); extras.red = red; extras.blue = blue;
+  }
+  if (type === 'wagon' && E.wood && !o.model) {
+    const wood = new THREE.Mesh(new THREE.BoxGeometry(D.W + 0.04, 0.28, D.L * 0.7), mat('woodPanel'));
+    wood.position.set(0, 0.62, -0.2); g.add(wood);
+  }
+  return extras;
+}
+
+// glTF car (models.js manifest) dressed and wired to the same contract as buildCarMesh
+const RX = { paint: /paint|body|carpaint/i, wheel: /wheel|tire|tyre/i, head: /head.?(light|lamp)/i, tail: /tail|brake/i };
+const nameMatch = (o, list, rx) => { const ns = [o.name, o.material?.name].filter(Boolean); return list ? ns.some(n => list.includes(n)) : ns.some(n => rx.test(n)); };
+export function buildModelCarMesh(entry, type, color, era, T = null) {
+  const D = eraDef(type, era);
+  const g = new THREE.Group(), root = entry.template.clone(true);
+  const size = entry.template.userData.size;
+  if (entry.fit !== 'none' && size.z > 1e-3) root.scale.setScalar(D.L / size.z);
+  g.add(root); root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const tailMat = mat('carTaillight'), headMat = mat('carHeadlight');
+  let bodyMat = null, red = null, blue = null; const wheelNodes = [];
+  root.traverse(o => {
+    if (o !== root && nameMatch(o, entry.wheels, RX.wheel) && !wheelNodes.some(w => isAncestor(w, o))) wheelNodes.push(o);
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = false;
+    const nm = (o.name || '') + ' ' + (o.material?.name || '');
+    if (/(lightbar|beacon|siren).*red|red.*(lightbar|beacon)/i.test(nm)) o.material = red ||= mat('lightbarRed');
+    else if (/(lightbar|beacon|siren).*blue|blue.*(lightbar|beacon)/i.test(nm)) o.material = blue ||= mat('lightbarBlue');
+    else if (nameMatch(o, entry.headlights, RX.head)) o.material = headMat;
+    else if (nameMatch(o, entry.taillights, RX.tail)) o.material = tailMat;
+    else if (nameMatch(o, entry.paint, RX.paint)) o.material = bodyMat = adoptMaterial(o.material, { role: 'carPaint', color });
+    else o.material = adoptMaterial(o.material);
+  });
+  if (!bodyMat) bodyMat = mat('carPaint', { color }); // nothing paintable: keep a handle so police livery etc. still work
+  // re-pivot wheels about their own centres so syncMesh can spin/steer them; front wheels first
+  const wheels = wheelNodes.map(w => {
+    const wb = new THREE.Box3().setFromObject(w), c = wb.getCenter(new THREE.Vector3());
+    const pivot = new THREE.Group(); g.add(pivot); pivot.position.copy(g.worldToLocal(c.clone())); pivot.updateMatrixWorld(true);
+    pivot.attach(w); return pivot;
+  }).sort((a, b) => b.position.z - a.position.z).slice(0, 4);
+  while (wheels.length < 4) { const d = new THREE.Group(); g.add(d); wheels.push(d); }
+  const extras = addTypeExtras(g, type, era, D, box.max.y - 0.04, bodyMat, T, { model: true, lightbar: entry.lightbar ?? (red ? false : undefined), taxiSign: entry.taxiSign, red, blue });
+  let pool = null;
+  if (glowTex) { pool = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 11), mat('headlightPool')); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.05, D.L / 2 + 5.5); g.add(pool); }
+  // LOD: the model itself stays up at distance; only dressing toggles (a manifest lod url can come later)
+  const near = g.children.filter(o => o !== root && !wheels.includes(o));
+  const lod = new THREE.Group();
+  return { group: g, bodyMat, tailMat, wheels, extras, pool, lod, near, tailFar: null, model: entry.url };
+}
+function isAncestor(a, o) { for (let p = o.parent; p; p = p.parent) if (p === a) return true; return false; }
+// Vehicle visual factory: glTF model if the manifest has one for type+era, otherwise the procedural car
+export function createVehicleVisual(type, color, era, T) {
+  const e = models().vehicle(type, era);
+  if (e) { try { return buildModelCarMesh(e, type, color, era, T); } catch (err) { console.warn('[models] car fallback', type, err); } }
+  return buildCarMesh(type, color, era, T);
+}
+
 let VID = 0;
 export class Vehicle {
   constructor(type, color, era, T) {
     this.id = ++VID;
     this.type = type; this.def = eraDef(type, era); this.era = era;
-    const m = buildCarMesh(type, color, era, T);
+    const m = createVehicleVisual(type, color, era, T); this.model = m.model || null;
     Object.assign(this, { mesh: m.group, bodyMat: m.bodyMat, tailMat: m.tailMat, wheels: m.wheels, extras: m.extras, pool: m.pool, lodMesh: m.lod, nearParts: m.near, tailFar: m.tailFar });
     this.isNear = true;
     this.color = color;
