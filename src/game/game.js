@@ -130,8 +130,12 @@ export class Game {
   }
   district(x, z) {
     const bx = clamp(Math.floor(x / L.PX), 0, L.NBX - 1), bz = clamp(Math.floor(z / L.PZ), 0, L.NBZ - 1);
-    const k = L.district(bx, bz); if (!this.districts[k]) this.districts[k] = { name: k, pressure: 50 }; return this.districts[k];
+    const k = L.district(bx, bz);
+    if (!this.districts[k]) { const D = L.DISTRICTS[k] || { label: k.toUpperCase(), base: 50 }; this.districts[k] = { name: k, label: D.label, base: D.base, pressure: D.base }; }
+    return this.districts[k];
   }
+  // District crime pressure (0-100): stopped crimes push it down, ignored/escaped ones push it up; it feeds the Dispatch Director.
+  addPressure(x, z, delta) { const d = this.district(x, z); d.pressure = clamp(d.pressure + delta, 0, 100); return d; }
   emit(t, d) { (this.listeners[t] || []).forEach(f => f(d)); }
   on(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
   say(p, k) { say(p, k); }

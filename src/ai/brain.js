@@ -173,7 +173,8 @@ export function perpThink(p, dt, g) {
   if (d < 4) p.corneredT = (p.corneredT || 0) + dt; else p.corneredT = 0;
   const confronted = d < 22 && (g.time - P.lastBadgeT < 8 || P.weaponOut || d < 6 || p.flags.spooked);
   switch (p.state) {
-    case 'act': if (p.act) p.act(p, dt, g); if (confronted) { p.flags.spooked = true; p.evalT = 0; p.setState('confronted'); } break;
+    case 'act': if (p.act) p.act(p, dt, g); if (confronted && p.state === 'act' && !(p.onConfront && p.onConfront(p, g))) { p.flags.spooked = true; p.evalT = 0; p.setState('confronted'); } break;
+    case 'custom': if (p.custom) p.custom(p, dt, g); else p.setState('confronted'); break; // crime-specific behaviour (e.g. hostage standoff)
     case 'confronted': case 'flee': case 'fight': case 'surrender': {
       p.evalT = (p.evalT || 0) - dt;
       if (p.evalT <= 0 && p.state !== 'surrender') {

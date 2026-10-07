@@ -84,6 +84,15 @@ export class Audio {
     const e = c.createGain(); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(0.9, t + 0.05); e.gain.linearRampToValueAtTime(0.0001, t + 1.0);
     o.connect(f1); f1.connect(e); e.connect(out); o.start(t); vib.start(t); o.stop(t + 1.05); vib.stop(t + 1.05);
   }
+  alarmBell(x, z, len = 1.6) { // 1970s storefront burglar-alarm bell: clanging square wave, amplitude-modulated
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime; const [g, p] = this.spatial(x, z, 45); if (g < 0.02) return;
+    const out = this.chain(g * 0.22, p);
+    const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 1180;
+    const am = c.createGain(); am.gain.value = 0.5; const lfo = c.createOscillator(); lfo.frequency.value = 21; const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2300; f.Q.value = 2;
+    const e = c.createGain(); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(1, t + 0.02); e.gain.setValueAtTime(1, t + len); e.gain.linearRampToValueAtTime(0.0001, t + len + 0.08);
+    o.connect(am); am.connect(f); f.connect(e); e.connect(out); o.start(t); lfo.start(t); o.stop(t + len + 0.1); lfo.stop(t + len + 0.1);
+  }
   radio() {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
     const out = this.chain(0.15, 0);

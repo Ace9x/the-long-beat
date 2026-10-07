@@ -152,6 +152,13 @@ export class HUD {
     }
     { const [x, y] = edge(Math.PI, 205); c.fillStyle = '#ffcf6a'; c.font = '600 20px Oswald'; c.textAlign = 'center'; c.fillText('N', x, y + 7); }
     c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, W - 44, W, 44); c.fillStyle = '#ffe2a8'; c.font = '500 22px Oswald'; c.fillText(L.locationName(P.pos.x, P.pos.z).toUpperCase(), W / 2, W - 15);
+    { // district + crime pressure strip (fed by stopped / ignored crimes)
+      const D = g.district(P.pos.x, P.pos.z), pr = D.pressure / 100;
+      c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, W, 30); c.font = '500 16px Oswald'; c.textAlign = 'left'; c.fillStyle = '#d8d0c0'; c.fillText(D.label, 10, 21);
+      c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(W - 118, 10, 108, 10);
+      c.fillStyle = pr > 0.66 ? '#e05040' : pr > 0.4 ? '#e0b040' : '#5fd35f'; c.fillRect(W - 118, 10, 108 * pr, 10);
+      c.textAlign = 'right'; c.fillStyle = '#d8d0c0'; c.font = '500 13px Oswald'; c.fillText('CRIME', W - 124, 20); c.textAlign = 'center';
+    }
   }
   drawMarkers() {
     const g = this.g, cam = g.camera, box = $('markers');

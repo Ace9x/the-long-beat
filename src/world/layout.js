@@ -46,6 +46,12 @@ parkSet.add('5,18'); // "Bryant"-style pocket park
 parkSet.add('2,26');
 export const isParkBlock = (bx, bz) => parkSet.has(bx + ',' + bz);
 
+// District identity: display name + baseline crime pressure (0-100) that the sim drifts back to (design doc §9)
+export const DISTRICTS = {
+  deuce: { label: 'THE DEUCE', base: 74 }, kitchen: { label: "HELL'S KITCHEN", base: 62 }, docks: { label: 'WEST SIDE PIERS', base: 58 },
+  garment: { label: 'GARMENT DISTRICT', base: 44 }, midtown: { label: 'MIDTOWN', base: 40 }, prewar: { label: 'MIDTOWN WEST', base: 48 },
+  eastside: { label: 'EAST SIDE', base: 34 }, park: { label: 'THE PARK', base: 55 },
+};
 // District for building style
 export function district(bx, bz) {
   if (isParkBlock(bx, bz)) return 'park';

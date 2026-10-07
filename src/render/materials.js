@@ -90,6 +90,9 @@ export class StylizedMaterials {
       case 'lightbarBase': return S({ color: 0x222222 });
       case 'lightbarRed': return B({ color: 0x400000, toneMapped: false });
       case 'lightbarBlue': return B({ color: 0x000040, toneMapped: false });
+      case 'cardboard': return lit(S({ color: 0x9a7a52, roughness: 0.95 }));
+      case 'playingCard': return S({ color: 0xf2efe6, roughness: 0.6 });
+      case 'cellPhone': return S({ color: 0x1a1a1a, roughness: 0.5, metalness: 0.3 });
       case 'woodPanel': return lit(S({ color: '#6b4426', roughness: 0.8 }));
       case 'headlightPool': return B({ map: T.glow, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
       // ---------------- people ----------------
