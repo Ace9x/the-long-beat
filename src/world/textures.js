@@ -237,11 +237,20 @@ const SHOPS = [
   ['XXX  PEEP SHOW', '#120012', '#ff2bd6'], ['ELECTRONICS', '#111', '#5fd3ff'], ['BODEGA', '#f5d01f', '#c4161c'],
   ['LAUNDROMAT', '#d7e4ea', '#1d4f91'],
 ];
-function storefronts() {
+// Era signage: same atlas layout (cells stay put so UVs never change), different businesses per era.
+const ERA_SHOPS = {
+  1975: { 9: ['AUTOMAT', '#3a2a10', '#ffd27a'], 13: ['TV REPAIR', '#2a2a2a', '#ffb347'], 3: ['PAWN • LOANS', '#5a3d12', '#ffd27a'] },
+  1985: {},
+  1995: { 3: ['NAIL SALON', '#f2c6d8', '#8a1650'], 6: ['COFFEE BAR', '#3b2416', '#f6e3c0'], 8: ['CD WAREHOUSE', '#0a2a5a', '#ffe000'],
+    9: ['CELL PHONES', '#0b4a8a', '#ffffff'], 12: ['GIFT SHOP', '#c4161c', '#ffffff'], 13: ['VIDEO RENTAL', '#002b6b', '#ffcc00'] },
+};
+const ERA_GATED = { 1975: 0.22, 1985: 0.15, 1995: 0.06 };
+function storefronts(era = 1985) {
   const W = 1024, H = 512, cw = 256, ch = 128;
+  const shops = SHOPS.map((s, i) => (ERA_SHOPS[era] || {})[i] || s);
   const [c, g] = canvas(W, H), [mc, m] = canvas(W, H);
   m.fillStyle = '#000'; m.fillRect(0, 0, W, H);
-  SHOPS.forEach(([name, bg, fg], idx) => {
+  shops.forEach(([name, bg, fg], idx) => {
     const x0 = (idx % 4) * cw, y0 = ((idx / 4) | 0) * ch;
     // stone surround
     g.fillStyle = '#3c3833'; g.fillRect(x0, y0, cw, ch);
@@ -254,7 +263,7 @@ function storefronts() {
     m.fillStyle = '#fff'; m.fillText(name, x0 + cw / 2, y0 + 24);
     m.fillStyle = '#333'; m.fillRect(x0 + 6, y0 + 6, cw - 12, 34);
     m.fillStyle = '#fff'; m.fillText(name, x0 + cw / 2, y0 + 24);
-    const gated = idx % 5 === 3 || R() < 0.15;
+    const gated = (era !== 1995 && idx % 5 === 3) || R() < (ERA_GATED[era] ?? 0.15);
     // display windows
     const wy = y0 + 46, wh = ch - 52;
     if (gated) {
@@ -406,10 +415,24 @@ function textTex(lines, w, h, bg, fg, font) {
   lines.forEach((l, i) => g.fillText(l, w / 2, h * (i + 1) / (lines.length + 1)));
   return tex(c, true, false);
 }
-function billboards() {
+const ERA_ADS = {
+  1975: [
+    ['NOVA COLA', "IT'S THE REAL ONE", '#c4161c', '#fff'], ['DISCO 2000', 'DANCE TILL DAWN', '#1a0f2e', '#ffb0ff'],
+    ['BIG APPLE', 'BURGERS 39¢', '#f5c400', '#b00'], ['HOTEL ROYALE', 'COLOR TV IN EVERY ROOM', '#1a0f2e', '#ff4fd8'],
+    ['GOTHAM GIN', 'THE SMOOTH ONE', '#0d3b25', '#f2e6b3'], ['KODAMAX', 'INSTAMATIC FILM', '#ffd400', '#c00'],
+    ['WRXX 66 AM', 'TOP 40 ALL DAY', '#000', '#ff6a00'], ['SOLARIS', 'CIGARETTES • 55¢', '#e8e2d0', '#a3121b'],
+  ],
+  1995: [
+    ['NOVA COLA', 'ALWAYS COLD', '#c4161c', '#fff'], ['CELLULINK', 'GO WIRELESS', '#0b4a8a', '#ffffff'],
+    ['BIG APPLE', 'VALUE MEAL $2.99', '#f5c400', '#b00'], ['NETZONE', 'GET ONLINE TODAY', '#111', '#3fff7a'],
+    ['SNEAKZ', 'JUST RUN IT', '#ffffff', '#111'], ['KODAMAX', '1-HOUR PHOTO', '#ffd400', '#c00'],
+    ['MEGAPLEX 12', 'NOW SHOWING', '#000', '#ff6a00'], ['HURT? CALL', '1-800-555-LAWS', '#f2f2f2', '#173a8a'],
+  ],
+};
+function billboards(era = 1985) {
   const W = 1024, H = 512;
   const [c, g] = canvas(W, H);
-  const ads = [
+  const ads = ERA_ADS[era] || [
     ['NOVA COLA', 'TASTE THE CITY', '#c4161c', '#fff'], ['CHROMA TV', 'SEE IT ALL', '#0b0b2a', '#5ff'],
     ['BIG APPLE', 'BURGERS 99¢', '#f5c400', '#b00'], ['HOTEL ROYALE', 'VACANCY', '#1a0f2e', '#ff4fd8'],
     ['GOTHAM GIN', 'DRINK RESPONSIBLY', '#0d3b25', '#f2e6b3'], ['KODAMAX', 'FILM • 24 EXP', '#ffd400', '#c00'],
@@ -424,6 +447,13 @@ function billboards() {
     g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(x + 10, y + 10, 236, 236);
   });
   return tex(c, true, false);
+}
+
+// Per-era signage atlases (storefronts + billboards), built lazily and cached; reseeded per era so they're stable.
+const _eraSign = {};
+export function eraSignage(era) {
+  if (!_eraSign[era]) { const keep = R; R = mulberry32(era * 7 + 3); _eraSign[era] = { store: storefronts(era), billboards: billboards(era) }; R = keep; }
+  return _eraSign[era];
 }
 
 export function buildTextures(seed = 1985) {

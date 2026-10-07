@@ -16,6 +16,7 @@
 // The stylized look keeps every slot separate (batchKey = slot, atlasRect = null).
 import * as THREE from 'three';
 import { G } from './citylight.js';
+import { eraSignage } from '../world/textures.js';
 
 const P_VS = `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
@@ -36,6 +37,18 @@ const PER_INSTANCE = new Set(['carPaint', 'carTaillight', 'policeStripe', 'light
 export class StylizedMaterials {
   constructor(look) { this.look = look; this.T = null; this.cache = new Map(); this.litFrac = { value: 0.45 }; this.officeFrac = { value: 0.6 }; }
   setTextures(T) { this.T = T; }
+  // Era switch for signage: swaps storefront/billboard atlases on the shared materials (layout unchanged).
+  setEra(era) {
+    if (!this.T) return;
+    this.era = era;
+    const sg = eraSignage(era);
+    this.T.store = sg.store; this.T.billboards = sg.billboards;
+    const st = this.cache.get('store'), bb = this.cache.get('billboard');
+    if (st) { st.map = sg.store.map; st.emissiveMap = sg.store.emis; st.needsUpdate = true; }
+    if (bb) { bb.map = sg.billboards; bb.emissiveMap = sg.billboards; bb.needsUpdate = true; }
+    this.neonK = { 1975: 1.25, 1985: 1, 1995: 0.75 }[era] ?? 1; // neon era fades into backlit plastic
+    this.storeK = { 1975: 0.85, 1985: 1, 1995: 1.25 }[era] ?? 1;
+  }
   batchKey(slot) { return slot; }
   atlasRect() { return null; }
   get(slot, o = {}) {
@@ -110,9 +123,10 @@ export class StylizedMaterials {
   // per-frame emissive response of shared world materials (night factor 0..1)
   update(night) {
     const c = (k) => this.cache.get(k);
-    if (c('store')) c('store').emissiveIntensity = 0.15 + night * 1.6;
+    const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
+    if (c('store')) c('store').emissiveIntensity = (0.15 + night * 1.6) * sk;
     if (c('billboard')) c('billboard').emissiveIntensity = night * 0.9;
-    c('neon')?.color.setScalar(0.35 + night * 1.4);
+    c('neon')?.color.setScalar((0.35 + night * 1.4) * nk);
     c('lampBulb')?.color.setRGB(1, 0.7, 0.4).multiplyScalar(0.25 + night * 2.2);
     if (c('lampHalo')) c('lampHalo').opacity = night * 0.55;
     c('subwayGlobe')?.color.setRGB(0.4, 1, 0.55).multiplyScalar(0.4 + night * 1.5);

@@ -36,7 +36,7 @@ export class StylizedLook {
   }
   get night() { return this.sky.night; }
   patchMaterial(mat, opts) { return patchCityLight(mat, opts); }
-  setEra(era) { this.post.setEra(era); G.uLampColor.value.setRGB(...ERA_GRADES[era].lamp); }
+  setEra(era) { this.materials.setEra?.(era); this.post.setEra(era); G.uLampColor.value.setRGB(...ERA_GRADES[era].lamp); }
   applySettings(s) {
     this.post.enabled = s.postFX; this.post.bloomOn = s.bloom; this.post.grainOn = s.grain;
     this.renderer.shadowMap.enabled = s.shadows; this.sky.sun.castShadow = s.shadows;

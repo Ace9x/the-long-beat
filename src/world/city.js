@@ -399,7 +399,7 @@ export class City {
       if (h < 0.45) { const px = x + (k % 2 ? -1.6 : 1.6); addInst('phone', px, y, z, k % 2 ? Math.PI / 2 : -Math.PI / 2); this.payphones.push({ x: px + (k % 2 ? 0.7 : -0.7), z, px, pz: z, busy: null }); }
       else if (h < 0.6) addInst('mail', x + (k % 2 ? -1.2 : 1.2), y, z, 0);
       // police call boxes (1975 only; the chunk toggles them per era) on the opposite corner of the curb
-      if (hash2(bx * 3 + k, bz * 13) < 0.3) { const cx = x + (k % 2 ? -0.4 : 0.4), cz = z + (k < 2 ? 2.6 : -2.6); addInst('callbox', cx, y, cz, k < 2 ? Math.PI : 0); this.callboxes.push({ x: cx, z: cz + (k < 2 ? -0.6 : 0.6), px: cx, pz: cz, busy: null, callbox: true }); }
+      if (hash2(bx * 3 + k, bz * 13) < 0.18) { const cx = x + (k % 2 ? -0.4 : 0.4), cz = z + (k < 2 ? 2.6 : -2.6); addInst('callbox', cx, y, cz, k < 2 ? Math.PI : 0); this.callboxes.push({ x: cx, z: cz + (k < 2 ? -0.6 : 0.6), px: cx, pz: cz, busy: null, callbox: true }); }
       if (hash2(bz * 5 + k, bx) < 0.6) addInst('trash', x, y, z + (k < 2 ? 1.5 : -1.5));
       if (hash2(bz + k, bx * 7) < 0.35) addInst('news', x + (k % 2 ? -2.4 : 2.4), y, z, k < 2 ? Math.PI : 0);
     });
