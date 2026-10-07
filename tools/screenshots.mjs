@@ -14,7 +14,7 @@ async function open() {
   return page;
 }
 const S = (page, js) => page.evaluate(js).then(r => { console.log(JSON.stringify(r)); return r; });
-const shot = async (page, name) => { await page.waitForTimeout(150); await page.screenshot({ path: out + name }); console.log('saved', name); };
+const shot = async (page, name) => { await page.waitForTimeout(150); await page.screenshot({ path: out + name, timeout: 180000 }); console.log('saved', name); };
 const run = (k) => !only || only.split(',').includes(k);
 
 if (run('title')) { const p = await open(); await p.waitForTimeout(1500); await shot(p, '00_title.png'); await p.close(); }
@@ -40,7 +40,11 @@ if (run('chase')) {
 }
 if (run('hud')) {
   const p = await open();
-  await S(p, `__game.manual = true; __dbg.start(false); __dbg.hour(18.6); __dbg.step(40); __game.crimes.spawn('mugging'); __dbg.step(60); __game.police.escalate(0.5, 'shots fired'); __dbg.step(20)`);
+  await S(p, `__game.manual = true; __dbg.start(false); __dbg.hour(18.4); __dbg.step(60); __game.crimes.spawn('mugging');
+    const g = __game, P = g.player.pos; const v = g.peds.filter(q => q.role === 'civ').sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[2];
+    P.x = v.x + 1; P.z = v.z; g.player.human.showGun(true); g.player.weaponOut = true; v.hurt(30, 'player', false); g.crimeEvent('assault', P.x, P.z, 1, { victim: v });
+    g.stimulus({ type: 'gunshot', x: P.x, z: P.z, radius: 60, actor: 'player' }); __dbg.step(50);
+    const w = g.peds.find(q => q.state === 'witness'); if (w) g.player.camYaw = Math.atan2(P.x - w.x, P.z - w.z); g.player.camPitch = 0.15; __dbg.step(6)`);
   await shot(p, '05_hud.png');
   await p.close();
 }

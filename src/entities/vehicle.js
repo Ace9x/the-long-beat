@@ -69,7 +69,8 @@ function carGeometries(type) {
   // light geometry: headlights (quad style) and taillights
   const hl = mergeGeometries([boxAt(0.36, 0.15, 0.04, -W / 2 + 0.3, 0.67, L + 0.03), boxAt(0.36, 0.15, 0.04, W / 2 - 0.3, 0.67, L + 0.03)].map(g => { g.deleteAttribute('uv'); return g; }));
   const tl = mergeGeometries([boxAt(0.45, 0.14, 0.04, -W / 2 + 0.32, 0.72, -L - 0.03), boxAt(0.45, 0.14, 0.04, W / 2 - 0.32, 0.72, -L - 0.03)].map(g => { g.deleteAttribute('uv'); return g; }));
-  const r = { body, cabin, details, hl, tl };
+  const lod = mergeGeometries([body.clone(), cabin.clone()]); // 1-draw-call far LOD
+  const r = { body, cabin, details, hl, tl, lod };
   geoCache.set(type, r);
   return r;
 }
@@ -131,7 +132,10 @@ export function buildCarMesh(type, color, era = 1985, T = null) {
     pool = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 11), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
     pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.05, D.L / 2 + 5.5); g.add(pool);
   }
-  return { group: g, bodyMat, tailMat, wheels, extras, pool };
+  const near = [...g.children];
+  const lod = new THREE.Mesh(G.lod, bodyMat); lod.visible = false; g.add(lod);
+  const tailFar = g.children.find(o => o.material === tailMat);
+  return { group: g, bodyMat, tailMat, wheels, extras, pool, lod, near, tailFar };
 }
 
 let VID = 0;
@@ -140,7 +144,8 @@ export class Vehicle {
     this.id = ++VID;
     this.type = type; this.def = CAR_TYPES[type];
     const m = buildCarMesh(type, color, era, T);
-    Object.assign(this, { mesh: m.group, bodyMat: m.bodyMat, tailMat: m.tailMat, wheels: m.wheels, extras: m.extras, pool: m.pool });
+    Object.assign(this, { mesh: m.group, bodyMat: m.bodyMat, tailMat: m.tailMat, wheels: m.wheels, extras: m.extras, pool: m.pool, lodMesh: m.lod, nearParts: m.near, tailFar: m.tailFar });
+    this.isNear = true;
     this.color = color;
     this.x = 0; this.z = 0; this.h = 0; this.vx = 0; this.vz = 0; this.w = 0;
     this.steer = 0; this.throttle = 0; this.brake = 0; this.handbrake = false;
@@ -154,6 +159,11 @@ export class Vehicle {
   }
   get speed() { return Math.hypot(this.vx, this.vz); }
   get fwdSpeed() { return this.vx * Math.sin(this.h) + this.vz * Math.cos(this.h); }
+  setLOD(near) { // near: full detail (~12 draws); far: merged body + tail lights (2 draws), no shadow
+    if (near === this.isNear) return; this.isNear = near;
+    for (const o of this.nearParts) o.visible = near || o === this.tailFar || (this.siren && o.isGroup);
+    this.lodMesh.visible = !near;
+  }
   setPose(x, z, h) { this.x = x; this.z = z; this.h = h; }
   physics(dt) {
     const D = this.def;

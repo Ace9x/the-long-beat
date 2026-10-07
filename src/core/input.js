@@ -12,7 +12,7 @@ export class Input {
     addEventListener('keyup', (e) => { this.keys.delete(e.code); this.released.add(e.code); });
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('mousedown', (e) => {
-      if (!this.locked && this.enabled && this.wantLock) canvas.requestPointerLock?.();
+      if (!this.locked && this.enabled && this.wantLock) { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch (e) { void e; } }
       if (e.button === 0) { this.mouse.left = true; this.mouse.leftPressed = true; }
       if (e.button === 2) this.mouse.right = true;
     });

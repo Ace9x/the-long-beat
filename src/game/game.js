@@ -23,7 +23,7 @@ import { civThink, civReact, perpThink, sees, lightFactor, say, rejoinRoutine } 
 import { HUD } from '../ui/hud.js';
 import { Menus } from '../ui/menus.js';
 
-export const DEFAULTS = { postFX: true, bloom: true, grain: true, shadows: true, renderScale: 1, drawDist: 650, traffic: 1, peds: 1, timeScale: 60, fov: 62, mouseSens: 1, invertY: false, volume: 0.8, era: 1985, miniZoom: 1.35 };
+export const DEFAULTS = { postFX: true, bloom: true, grain: true, shadows: true, renderScale: 1, drawDist: 520, traffic: 1, peds: 1, timeScale: 60, fov: 62, mouseSens: 1, invertY: false, volume: 0.8, era: 1985, miniZoom: 1.35 };
 const SPAWN = { x: L.aveX(3) + L.AW / 2 + 2.5, z: L.stZ(18) + 20 }; // 8th Ave & W 42nd St, the Deuce
 
 export class Game {
@@ -380,7 +380,8 @@ export class Game {
     // cars hitting people
     for (const c of this.vehicles) if (c.speed > 3) this.carHitsPeds(c);
     // visuals
-    for (const c of this.vehicles) { c.syncMesh(dt, this.sky.night, this.time); this.fx.carSmoke(c, dt); }
+    const cp = this.camera.position;
+    for (const c of this.vehicles) { c.setLOD(c === P.car || Math.hypot(c.x - cp.x, c.z - cp.z) < 45); c.syncMesh(dt, this.sky.night, this.time); this.fx.carSmoke(c, dt); }
     if (!this.cutscene.active) P.updateCamera(dt);
     this.fx.vents(this.city.vents, this.camera.position, dt, this.sky.night);
     this.fx.update(dt);
@@ -507,9 +508,10 @@ export class Game {
   }
   placePed(p, dt, d, full) {
     const h = p.human;
-    const vis = d < 150;
+    const vis = d < 115;
     h.root.visible = vis && !p.hiddenInCar;
     if (!vis) return;
+    h.mesh.castShadow = d < 32;
     h.root.position.set(p.x, L.surfaceAt(p.x, p.z) === 'road' ? 0 : L.CURB_H, p.z);
     h.root.rotation.y = p.h;
     if (full && d < 90) h.pose(p.dead ? 'dead' : p.anim, p.animSpeed || p.speed, dt, { cuffed: p.flags.cuffed });

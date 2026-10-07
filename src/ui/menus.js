@@ -36,14 +36,14 @@ export class Menus {
     this.title.style.display = 'none';
     g.audio.init(); g.audio.setVolume(g.settings.volume);
     g.started = true; g.paused = false; g.input.wantLock = true;
-    g.renderer.domElement.requestPointerLock?.();
+    { try { g.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch (e) { void e; } }
     g.player.camPos.copy(g.camera.position);
     if (story) g.mission.start();
     else { g.hud.radio('CENTRAL', 'Detective Quiñones, you are 10-8 in Midtown North. Mulcahy wants you at 9th and 45th when you can.', 'info'); g.mission.toBuy?.(); }
   }
   togglePause(force) {
     const g = this.g;
-    if (g.paused && force !== true) { this.pause.style.display = 'none'; g.paused = false; g.renderer.domElement.requestPointerLock?.(); return; }
+    if (g.paused && force !== true) { this.pause.style.display = 'none'; g.paused = false; { try { g.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch (e) { void e; } } return; }
     if (g.paused) return;
     g.paused = true; document.exitPointerLock?.(); this.render(); this.pause.style.display = 'flex';
   }
