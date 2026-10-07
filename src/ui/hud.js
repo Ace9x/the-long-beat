@@ -76,7 +76,7 @@ export class HUD {
       $('clock').textContent = `${g.dateString()}  ·  ${g.sky.clockString()}`;
       $('money').textContent = '$' + g.money.toLocaleString();
       $('hp').firstChild.style.width = P.health + '%';
-      $('weap').innerHTML = P.car ? `<small>${P.car.type.toUpperCase()} · ${Math.round(P.car.speed * 2.237)} MPH${P.car.siren ? ' · 🚨' : ''}</small>${Math.max(0, Math.round(P.car.health))}%` : `<small>.38 SPECIAL${P.reloadT > 0 ? ' · RELOADING' : ''}</small>${P.clip}<span style="font-size:18px;color:#aaa"> / ${P.reserve}</span>`;
+      $('weap').innerHTML = P.car ? `<small>${P.car.type.toUpperCase()} · ${Math.round(P.car.speed * 2.237)} MPH${P.car.siren ? ' · 🚨' : ''}</small>${Math.max(0, Math.round(P.car.health / (P.car.maxHealth || 100) * 100))}%` : `<small>.38 SPECIAL${P.reloadT > 0 ? ' · RELOADING' : ''}</small>${P.clip}<span style="font-size:18px;color:#aaa"> / ${P.reserve}</span>`;
       const R = g.rep;
       $('rb').style.width = R.badge + '%'; $('rp').style.width = R.pad + '%'; $('ri').style.width = Math.min(100, R.iad) + '%';
       const s = R.street; const rs = $('rs'); rs.style.left = (s >= 0 ? 50 : 50 + s / 2) + '%'; rs.style.width = Math.abs(s) / 2 + '%'; rs.style.background = s >= 0 ? '#5fd35f' : '#e05040';
@@ -181,7 +181,7 @@ export class HUD {
       if (s >= 0.3 || g.police.level >= 2) for (const c of g.police.watchers || []) {
         const x = c.car ? c.car.x : c.x, z = c.car ? c.car.z : c.z;
         if (Math.hypot(x - P.x, z - P.z) > 70) continue;
-        put('e' + (c.id || c.car?.id), x, c.car ? 2.6 : 2.35, z, 'eye' + (s < 1 && g.police.level < 2 ? ' hollow' : ''), '👁');
+        put('e' + (c.id || c.car?.id), x, (c.car ? 2.6 : 2.35) + (c.sayT > 0 ? 0.55 : 0), z, 'eye' + (s < 1 && g.police.level < 2 ? ' hollow' : ''), '👁');
       }
       const m = g.mission.marker;
       if (m) put('obj', m.x, 3, m.z, 'obj', `◆ ${Math.round(Math.hypot(m.x - P.x, m.z - P.z))}m`);

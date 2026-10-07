@@ -287,6 +287,9 @@ export class Police {
       }
       case 'pursue': {
         if (this.level < 2) { u.state = 'respond'; break; }
+        if (P.car && P.car.speed < 2.5 && dP < 18 && this.level <= 3) { // suspect stopped: box him in and get out
+          u.driver.stop(); this.deploy(u, 'arrest'); u.crew[0].ped?.sayLine('Out of the car! Hands where I can see em!', 3); break;
+        }
         if (P.car) {
           const lead = 0.6;
           u.driver.ram = this.level >= 3; u.driver.arrive = 0;
@@ -378,7 +381,7 @@ export class Police {
         if (!c.seesPlayer && !this.seen) { c.setState('search'); break; }
         const shoot = this.level >= 3 || g.time - this.firedAtCopsT < 20 || (P.weaponOut && P.aimingAtCop && this.level >= 2);
         if (shoot && d < 38 && c.seesPlayer) { c.setState('shoot'); break; }
-        if (d < 9 && !P.car && this.level <= 2) { c.setState('arrest'); c.sayLine(pick(['Freeze! Hands where I can see em!', 'On the ground! NOW!', "Don't move, Quiñones!"])); break; }
+        if (d < 9 && (!P.car || P.car.speed < 2) && this.level <= 2) { c.setState('arrest'); c.sayLine(pick(['Freeze! Hands where I can see em!', 'On the ground! NOW!', "Don't move, Quiñones!"])); break; }
         steerTo(c, P.pos.x, P.pos.z, 6.3, dt); c.anim = 'run'; c.animSpeed = c.speed;
         break;
       }
@@ -387,7 +390,7 @@ export class Police {
         if (!hostile) { c.setState('return'); break; }
         faceTo(c, P.pos.x, P.pos.z, dt);
         if (d > 1.6) { steerTo(c, P.pos.x, P.pos.z, 2.0, dt); c.anim = 'aim'; c.animSpeed = c.speed; } else { c.speed = 0; c.vx = c.vz = 0; c.anim = 'aim'; }
-        if (d > 12 || P.car) c.setState('chase');
+        if (d > 12 || (P.car && P.car.speed > 3)) c.setState('chase');
         if (P.surrendering && d < 3) { P.bustProgress = (P.bustProgress || 0) + dt / 2.5; if (P.bustProgress >= 1) g.busted(); }
         if ((this.level >= 3 || g.time - this.firedAtCopsT < 20) && c.seesPlayer) c.setState('shoot');
         break;

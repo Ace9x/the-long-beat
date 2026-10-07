@@ -5,7 +5,7 @@ export class Cutscene {
   constructor(game) { this.g = game; this.active = false; }
   play(shots, done) {
     this.shots = shots; this.i = -1; this.done = done; this.active = true; this.t = 0;
-    $('letterbox').classList.add('on'); this.next();
+    $('letterbox').classList.add('on'); $('hud').classList.add('cine'); this.next();
   }
   next() {
     this.i++;
@@ -40,9 +40,9 @@ export class Cutscene {
     if (this.t >= s.dur) this.next();
   }
   finish() {
-    this.active = false; $('cut').style.display = 'none'; $('letterbox').classList.remove('on');
+    this.active = false; $('cut').style.display = 'none'; $('letterbox').classList.remove('on'); $('hud').classList.remove('cine');
     this.g.player.camPos.copy(this.g.camera.position);
     const d = this.done; this.done = null; d?.();
   }
-  skipAll() { if (!this.active) return; const d = this.done; this.shots.slice(this.i + 1).forEach(s => s.onStart?.()); this.active = false; $('cut').style.display = 'none'; $('letterbox').classList.remove('on'); this.done = null; d?.(); }
+  skipAll() { if (!this.active) return; const d = this.done; this.shots.slice(this.i + 1).forEach(s => s.onStart?.()); this.active = false; $('cut').style.display = 'none'; $('letterbox').classList.remove('on'); $('hud').classList.remove('cine'); this.done = null; d?.(); }
 }

@@ -47,7 +47,7 @@ export class Mission {
     this.smoke.scriptFace = this.teddy; this.teddy.scriptFace = this.smoke; this.lookout.scriptFace = null;
     const cx = L.aveX(BUY.i) + 8.6, cz = b.z - 4;
     this.car = new Vehicle('coupe', '#1c1b20', g.era, g.T); this.car.setPose(cx, cz, L.aveDir(BUY.i) > 0 ? 0 : Math.PI);
-    this.car.mode = 'physics'; this.car.keep = true; this.car.health = 140; g.scene.add(this.car.mesh); g.vehicles.push(this.car);
+    this.car.mode = 'physics'; this.car.keep = true; this.car.health = this.car.maxHealth = 140; g.scene.add(this.car.mesh); g.vehicles.push(this.car);
     g.hud.radio('CAPT. MULCAHY', 'Teddy\'s wearing the Mets cap. Keep it quiet, Danny.', 'story');
   }
   mk(look, role, x, z) {
@@ -125,7 +125,8 @@ export class Mission {
     g.hud.radio('CENTRAL', 'Suspect has bailed on foot! Units, set up a perimeter.', 'alert');
   }
   onArrest(p) {
-    if (this.step !== 'foot' || p !== this.smoke) return false;
+    if (p !== this.smoke || !['drive', 'burn', 'chase', 'foot'].includes(this.step)) return false;
+    this.setMarker(null);
     const g = this.g;
     this.step = 'choice'; this.busy = true;
     g.choice('Smoke: "Come on, man. Two grand in the glovebox. Nobody has to know..."', [

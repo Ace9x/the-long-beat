@@ -3,10 +3,8 @@ import * as THREE from 'three';
 import * as L from '../world/layout.js';
 import { buildTextures, setAniso } from '../world/textures.js';
 import { City } from '../world/city.js';
-import { Sky } from '../world/sky.js';
 import { Train } from '../world/train.js';
-import { G } from '../world/citylight.js';
-import { Post, ERA_GRADES } from '../core/post.js';
+import { createLook } from '../render/look.js';
 import { Input } from '../core/input.js';
 import { Audio } from '../core/audio.js';
 import { SpatialHash, clamp, rand, pick } from '../core/util.js';
@@ -39,19 +37,16 @@ export class Game {
   }
   async init() {
     await Promise.all(['Bungee', 'Oswald', 'VT323', 'Special Elite'].map(f => document.fonts.load(`20px "${f}"`).catch(() => {})));
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
-    document.getElementById('app').appendChild(r.domElement);
-    setAniso(Math.min(8, r.capabilities.getMaxAnisotropy()));
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.3, 3200);
+    this.look = createLook(this); // renderer, sky/lighting, fog, post — swappable (src/render/look.js)
+    const r = this.renderer = this.look.renderer;
+    this.sky = this.look.sky; this.post = this.look.post;
+    setAniso(Math.min(8, r.capabilities.getMaxAnisotropy()));
     this.T = buildTextures();
     setCarGlowTexture(this.T.glow);
     this.city = new City(this.scene, this.T);
-    this.sky = new Sky(this.scene, r);
     this.train = new Train(this.scene, this.city, this.T);
-    this.post = new Post(r, this.scene, this.camera);
     this.input = new Input(r.domElement);
     this.audio = new Audio();
     this.fx = new Effects(this.scene, this.T);
@@ -79,32 +74,26 @@ export class Game {
   }
   spawnPlayerCar() {
     const c = new Vehicle('sedan', '#3b2a1e', this.era, this.T);
-    c.setPose(L.aveX(3) + 8.6, SPAWN.z - 4, L.aveDir(3) > 0 ? 0 : Math.PI); c.mode = 'physics'; c.keep = true; c.health = 130;
+    c.setPose(L.aveX(3) + 8.6, SPAWN.z - 4, L.aveDir(3) > 0 ? 0 : Math.PI); c.mode = 'physics'; c.keep = true; c.health = c.maxHealth = 130;
     this.scene.add(c.mesh); this.vehicles.push(c); this.myCar = c;
   }
   resize() {
-    const s = this.settings.renderScale;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * s);
-    this.renderer.setSize(innerWidth, innerHeight);
-    this.post.setSize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2) * s);
+    this.look.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2) * this.settings.renderScale);
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
   }
   applySettings() {
     const s = this.settings;
     localStorage.setItem('longbeat.settings', JSON.stringify(s));
-    this.post.enabled = s.postFX; this.post.bloomOn = s.bloom; this.post.grainOn = s.grain;
-    this.renderer.shadowMap.enabled = s.shadows; this.sky.sun.castShadow = s.shadows;
+    this.look.applySettings(s);
     this.scene.traverse(o => { if (o.material && o.material.needsUpdate !== undefined && o.isMesh) o.material.needsUpdate = true; });
     this.traffic.density = s.traffic; this.crowd.density = s.peds;
     this.audio.setVolume(s.volume);
     this.camera.far = s.drawDist + 2600; this.camera.updateProjectionMatrix();
-    this.sky.fogScale = 650 / s.drawDist;
     if (this.renderer) this.resize();
   }
   setEra(era, initial) {
     this.era = era; this.settings.era = era;
-    this.post.setEra(era);
-    G.uLampColor.value.setRGB(...ERA_GRADES[era].lamp);
+    this.look.setEra(era);
     if (!initial) {
       for (const c of [...this.traffic.cars]) if (c.driver !== 'player') this.removeVehicle(c);
       this.traffic.cars.length = 0;
@@ -338,7 +327,7 @@ export class Game {
     if (I.hit('F3')) this.debug = !this.debug;
     if (I.hit('F1')) document.getElementById('hud').classList.toggle('hidden');
     if (this.started && !this.paused) this.step(dt);
-    else { this.sky.update(0, 0, this.camera.position, this.era); if (!this.started) this.attract(dt); }
+    else { this.look.update(0, 0, this.camera.position, this.era); if (!this.started) this.attract(dt); }
     this.render(dt);
     I.endFrame();
   }
@@ -349,14 +338,14 @@ export class Game {
     this.camera.lookAt(L.aveX(4), 10, L.stZ(16));
     this.city.update(this.camera.position, this.time, this.sky.night, this.settings.drawDist, this.era);
     this.train.update(dt, this.sky.night);
-    G.uTime.value += dt;
+    this.look.update(dt, 0, this.camera.position, this.era);
   }
   step(dt) {
     const I = this.input;
-    this.time += dt; G.uTime.value = this.time;
+    this.time += dt;
     this.camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
-    this.sky.update(dt, this.settings.timeScale, this.player.pos, this.era);
+    this.look.update(dt, this.settings.timeScale, this.player.pos, this.era);
     this.respawnBurst = Math.max(0, (this.respawnBurst || 0) - dt);
     this.shake = Math.max(0, this.shake - dt * 3); this.panic = Math.max(0, this.panic - dt);
     // spatial hashes
@@ -459,6 +448,7 @@ export class Game {
     const fx = Math.sin(c.h), fz = Math.cos(c.h);
     for (const p of this.nearPeds(c.x, c.z, c.halfL + 1)) {
       if (p.dead || p.hitCd > this.time) continue;
+      if (c.unit && p.role === 'cop') continue; // RMPs crawl around their own officers
       const dx = p.x - c.x, dz = p.z - c.z, lf = dx * fx + dz * fz, lr = dx * fz - dz * fx;
       if (Math.abs(lf) > c.halfL + 0.3 || Math.abs(lr) > c.halfW + 0.3) continue;
       const sp = c.speed;
@@ -524,5 +514,5 @@ export class Game {
     h.root.rotation.y = p.h;
     if (full && d < 90) h.pose(p.dead ? 'dead' : p.anim, p.animSpeed || p.speed, dt, { cuffed: p.flags.cuffed });
   }
-  render(dt) { this.post.render(dt, this.sky.night); }
+  render(dt) { this.look.render(dt); }
 }

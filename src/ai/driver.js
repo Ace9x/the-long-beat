@@ -35,19 +35,27 @@ export class Driver {
     // drop waypoints we're basically on top of / behind
     this.wps = wps.filter((w, k) => k === wps.length - 1 || Math.hypot(w[0] - c.x, w[1] - c.z) > 4);
   }
+  // Flee along the street grid: drive to the next intersection ahead on the current road, then pick a
+  // neighbouring intersection (straight lines between adjacent nodes always follow a road).
   pickFleeNode() {
-    const c = this.car;
+    const c = this.car, fx = Math.sin(c.h), fz = Math.cos(c.h);
     const i = clamp(Math.round(c.x / L.PX), 0, L.NBX), j = clamp(Math.round(c.z / L.PZ), 0, L.NBZ);
+    const atNode = Math.abs(c.x - L.aveX(i)) < L.AW / 2 + 3 && Math.abs(c.z - L.stZ(j)) < L.SWD / 2 + 5;
+    if (!atNode) {
+      const onAve = Math.abs(c.x - L.aveX(i)) < L.AW / 2 + 1;
+      if (onAve) { const jn = clamp(fz >= 0 ? Math.ceil(c.z / L.PZ) : Math.floor(c.z / L.PZ), 0, L.NBZ); this.wps = [[L.aveX(i), L.stZ(jn)]]; }
+      else { const iN = clamp(fx >= 0 ? Math.ceil(c.x / L.PX) : Math.floor(c.x / L.PX), 0, L.NBX); this.wps = [[L.aveX(iN), L.stZ(j)]]; }
+      return;
+    }
     const opts = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a <= L.NBX && b <= L.NBZ);
     let best = null, bs = -1e9;
-    const fx = Math.sin(c.h), fz = Math.cos(c.h);
     for (const [a, b] of opts) {
       const x = L.aveX(a), z = L.stZ(b);
+      const dx = x - c.x, dz = z - c.z, dl = Math.hypot(dx, dz) || 1, fwd = (dx * fx + dz * fz) / dl;
       const f = this.fleeFrom;
-      let s = f ? Math.hypot(x - f.x, z - f.z) : 0;
-      const dx = x - c.x, dz = z - c.z, dl = Math.hypot(dx, dz) || 1;
-      s += ((dx * fx + dz * fz) / dl) * 45; // prefer continuing forward
-      s += Math.random() * 30;
+      let s = f ? Math.hypot(x - f.x, z - f.z) * 0.6 : 0;
+      s += fwd * 50; if (fwd < -0.5) s -= 200; // never U-turn unless boxed in
+      s += Math.random() * 70;
       if (s > bs) { bs = s; best = [x, z]; }
     }
     this.wps = [best];
@@ -68,7 +76,7 @@ export class Driver {
         [tx, tz] = this.wps[0];
       }
     } else { // flee
-      if (!this.wps.length || Math.hypot(this.wps[0][0] - c.x, this.wps[0][1] - c.z) < 9) this.pickFleeNode();
+      if (!this.wps.length || Math.hypot(this.wps[0][0] - c.x, this.wps[0][1] - c.z) < 8) this.pickFleeNode();
       [tx, tz] = this.wps[0];
     }
     const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);

@@ -34,7 +34,7 @@ if (run('drive')) {
 }
 if (run('chase')) {
   const p = await open();
-  await S(p, `__game.manual = true; __dbg.start(false); __dbg.hour(21.5); __dbg.step(30); __dbg.enterNearest(); __dbg.key('KeyW'); __dbg.step(40); __dbg.heat(2, 'grand theft auto'); __dbg.step(260)`);
+  await S(p, `__game.manual = true; __dbg.start(false); __dbg.hour(21.5); __dbg.step(30); __dbg.enterNearest(); __dbg.key('KeyW'); __dbg.step(40); __dbg.key('KeyW', false); __dbg.key('Space'); __dbg.heat(2, 'grand theft auto'); for (let k = 0; k < 40 && __game.police.allCops.filter(c => c.unit && c.state === 'arrest').length < 2; k++) __dbg.step(15); __game.player.camYaw = __game.player.car.h + 2.4; __game.player.camPitch = 0.22; __dbg.step(20)`);
   await shot(p, '04_police_chase.png');
   await p.close();
 }

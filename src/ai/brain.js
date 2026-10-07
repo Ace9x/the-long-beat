@@ -54,10 +54,27 @@ export function civThink(p, dt, g) {
     }
     case 'fight': perpFight(p, dt, g, false); if (p.stateT <= 0 && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > 6) rejoinRoutine(p); break;
     case 'witness': { // run to the nearest free payphone
-      if (!p.phone) { p.phone = g.nearestPhone(p.x, p.z, 110); if (!p.phone) { p.report = null; p.fleeFrom = p.report?.pos || P.pos; p.setState('flee', 8); break; } p.phone.busy = p; }
-      const d = steerTo(p, p.phone.x, p.phone.z, 4.6, dt);
+      if (p.report?.cancelled) { if (p.phone) p.phone.busy = null; p.phone = null; p.copTarget = null; rejoinRoutine(p); break; }
+      if (!p.phone && !p.copTarget) {
+        p.phone = g.nearestPhone(p.x, p.z, 110);
+        if (p.phone) p.phone.busy = p;
+        else { // no free phone in reach: flag down the nearest officer instead
+          let best = null, bd = 120;
+          for (const c of g.police.allCops) { if (c.dead || c.state === 'down' || c.state === 'chase' || c.state === 'shoot') continue; const dd = Math.hypot(c.x - p.x, c.z - p.z); if (dd < bd) { bd = dd; best = c; } }
+          if (best) { p.copTarget = best; p.sayLine('OFFICER! OFFICER!', 2.5); }
+          else { const from = p.report?.pos || P.pos; p.report = null; p.fleeFrom = from; p.setState('flee', 8); break; }
+        }
+      }
+      const tg = p.phone || p.copTarget;
+      if (p.copTarget && (p.copTarget.dead || p.copTarget.removed)) { p.copTarget = null; break; }
+      const d = steerTo(p, tg.x, tg.z, 4.6, dt);
       p.anim = 'run'; p.animSpeed = p.speed;
-      if (d < 0.5) { p.setState('calling', 6); p.callT = 0; }
+      if (p.phone && d < 0.5) { p.setState('calling', 6); p.callT = 0; }
+      else if (p.copTarget && d < 2.2) {
+        const c = p.copTarget; c.sayLine("Slow down — what'd you see?", 2.5); faceTo(c, p.x, p.z, 1);
+        if (p.report) { p.report.conf = Math.min(1, p.report.conf + 0.15); g.police.witnessReport(p.report, p); }
+        p.report = null; p.copTarget = null; p.setState('shaken', rand(3, 6));
+      }
       break;
     }
     case 'calling': {
