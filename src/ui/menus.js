@@ -18,12 +18,13 @@ export class Menus {
     const t = document.createElement('div'); t.id = 'title'; t.className = 'screen';
     t.innerHTML = `<h1>THE LONG BEAT</h1><h2>NEW YORK · <span id="tera">${game.era}</span></h2>
       <div class="eras">${[1975, 1985, 1995].map(e => `<button data-era="${e}" class="${e === game.era ? 'sel' : ''}">${e}</button>`).join('')}</div>
-      <div><button class="go" id="go-story">▶ STORY: BUY AND BUST</button> <button class="go" id="go-free" style="font-size:18px">FREE PATROL</button></div>
+      <div><button class="go" id="go-story">▶ STORY: BUY AND BUST <small>1985</small></button> <button class="go" id="go-numbers">▶ NUMBERS BANK <small>1975</small></button> <button class="go" id="go-free" style="font-size:18px">FREE PATROL</button></div>
       <div class="keys">WASD move · Mouse look · Shift sprint · RMB aim · LMB shoot/punch · Q badge · F car · E cuff/frisk · Esc pause<br>
       An original prototype. NYMP is a fictional police department. Procedural city & audio.</div>`;
     document.body.appendChild(t);
     t.querySelectorAll('[data-era]').forEach(b => b.onclick = () => { this.g.setEra(+b.dataset.era); t.querySelectorAll('[data-era]').forEach(x => x.classList.toggle('sel', x === b)); t.querySelector('#tera').textContent = b.dataset.era; });
-    t.querySelector('#go-story').onclick = () => this.start(true);
+    t.querySelector('#go-story').onclick = () => this.start(true, 'buybust');
+    t.querySelector('#go-numbers').onclick = () => this.start(true, 'numbers');
     t.querySelector('#go-free').onclick = () => this.start(false);
     t.style.display = 'flex';
     this.title = t;
@@ -31,14 +32,14 @@ export class Menus {
     document.body.appendChild(p); this.pause = p;
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.g.started && !this.g.paused && !this.g.headless) this.togglePause(true); });
   }
-  start(story) {
+  start(story, id) {
     const g = this.g;
     this.title.style.display = 'none';
     g.audio.init(); g.audio.setVolume(g.settings.volume);
     g.started = true; g.paused = false; g.input.wantLock = true;
     { try { g.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch (e) { void e; } }
     g.player.camPos.copy(g.camera.position);
-    if (story) g.mission.start();
+    if (story) g.mission.start(id);
     else { g.hud.radio('CENTRAL', 'Detective Quiñones, you are 10-8 in Midtown North. Mulcahy wants you at 9th and 45th when you can.', 'info'); g.mission.toBuy?.(); }
   }
   togglePause(force) {
@@ -52,7 +53,7 @@ export class Menus {
     const slider = (k, label, min, max, step) => `<label>${label}<input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"></label>`;
     const check = (k, label) => `<label>${label}<input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
     this.pause.innerHTML = `<div class="menu"><h1>PAUSED</h1>
-      <div><button id="resume">RESUME</button><button id="restart">RESTART MISSION</button><button data-hour="9">MORNING</button><button data-hour="17.5">DUSK</button><button data-hour="22">NIGHT</button>
+      <div><button id="resume">RESUME</button><button id="restart">RESTART MISSION</button><button id="m-numbers">PLAY: NUMBERS BANK '75</button><button id="m-buybust">PLAY: BUY AND BUST '85</button><button data-hour="9">MORNING</button><button data-hour="17.5">DUSK</button><button data-hour="22">NIGHT</button>
       ${[1975, 1985, 1995].map(e => `<button data-era="${e}" style="${e === g.era ? 'background:#ffcf6a;color:#111' : ''}">${e}</button>`).join('')}</div>
       <div class="cols">
         <div class="col"><h3>CONTROLS</h3><table>${CONTROLS.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
@@ -67,6 +68,7 @@ export class Menus {
     const P = this.pause;
     P.querySelector('#resume').onclick = () => this.togglePause();
     P.querySelector('#restart').onclick = () => { this.togglePause(); g.police.clear(null); g.mission.start(); };
+    for (const id of ['numbers', 'buybust']) P.querySelector('#m-' + id).onclick = () => { this.togglePause(); g.police.clear(null); g.mission.start(id); };
     P.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { g.sky.hour = +b.dataset.hour; this.render(); });
     P.querySelectorAll('[data-era]').forEach(b => b.onclick = () => { g.setEra(+b.dataset.era); this.render(); });
     P.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { const [, i, j] = PLACES[+b.dataset.tp]; g.teleport(L.aveX(i) + L.AW / 2 + 2, L.stZ(j) + 14); this.togglePause(); });

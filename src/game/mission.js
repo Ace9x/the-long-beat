@@ -25,6 +25,7 @@ export class Mission {
     const g = this.g;
     this.cleanup();
     this.step = 'intro'; this.busy = true; this.t = 0; this.allowsFire = false;
+    if (g.era !== 1985) g.setEra(1985);
     g.crimes.active.length = 0;
     g.cutscene.play([
       { cam: [L.aveX(6), 160, L.stZ(22)], look: [L.aveX(4), 0, L.stZ(12)], dur: 6, text: 'NEW YORK CITY', sub: 'AUGUST 1985 — 94° AND RISING', style: 'title' },
@@ -51,6 +52,7 @@ export class Mission {
     this.car.mode = 'physics'; this.car.keep = true; this.car.health = this.car.maxHealth = 140; g.scene.add(this.car.mesh); g.vehicles.push(this.car);
     g.hud.radio('CAPT. MULCAHY', 'Teddy\'s wearing the Mets cap. Keep it quiet, Danny.', 'story');
   }
+  interaction(p) { return p === this.teddy && this.step === 'drive' ? { text: 'Talk to Teddy', action: () => this.burn() } : null; }
   mk(look, role, x, z) {
     const g = this.g, p = new Ped(g, look, role); p.x = x; p.z = z; g.peds.push(p); return p;
   }

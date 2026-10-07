@@ -10,6 +10,12 @@ import { mat } from '../render/registry.js';
 import { rand, pick, clamp } from '../core/util.js';
 
 const PG = {}; // shared prop geometry
+// Sidewalk frame at a ring spot: [fx, fz] runs along the sidewalk, [cx, cz] points to the curb (nav.t is a perimeter distance, not an angle)
+export function sidewalkFrame(nav) {
+  const R = nav.R; let t = ((nav.t % R.P) + R.P) % R.P, side = 0;
+  if (t >= R.W) { t -= R.W; side = 1; if (t >= R.H) { t -= R.H; side = 2; if (t >= R.W) side = 3; } }
+  return [[1, 0, 0, -1], [0, 1, 1, 0], [-1, 0, 0, 1], [0, -1, -1, 0]][side];
+}
 const TYPES = {
   mugging: { code: '10-30', name: 'robbery in progress', w: 3 },
   snatch: { code: '10-31', name: 'purse snatching', w: 2 },
@@ -100,7 +106,7 @@ export class Crimes {
     const D = g.district(s.x, s.z), W = crimeWeights(D.name, D.pressure, g.era), types = Object.keys(W); let type = forceType;
     if (!type) { const tot = types.reduce((a, t) => a + W[t], 0); let r = Math.random() * tot; for (const t of types) { r -= W[t]; if (r <= 0) { type = t; break; } } type ||= 'mugging'; }
     const c = { type, ...TYPES[type], pos: { x: s.x, z: s.z }, perps: [], victims: [], t: 0, engaged: false, id: Math.random() };
-    const fx = Math.cos(s.nav.t), fz = Math.sin(s.nav.t);
+    const [fx, fz, cx, cz] = sidewalkFrame(s.nav); c.curb = { x: cx, z: cz };
     if (type === 'mugging') {
       const p = this.makePerp(s.x, s.z, Math.random() < 0.3 ? 'gun' : Math.random() < 0.6 ? 'knife' : null);
       const v = this.makeVictim(s.x + fx * 1.4, s.z + fz * 1.4);
@@ -160,16 +166,16 @@ export class Crimes {
         car.stuckFor = car.speed < 1 ? (car.stuckFor || 0) + dt : 0;
         if (Math.hypot(car.x - g.player.pos.x, car.z - g.player.pos.z) > 260) { car.thief.escaped = true; g.emit('perpEscaped', { ped: car.thief }); }
       };
-    } else if (type === 'monte') this.stageMonte(c, s, fx, fz);
-    else if (type === 'holdup') { if (!this.stageHoldup(c, s, fx, fz)) return null; }
+    } else if (type === 'monte') this.stageMonte(c, s, fx, fz, cx, cz);
+    else if (type === 'holdup') { if (!this.stageHoldup(c, s, fx, fz, cx, cz)) return null; }
     this.active.push(c);
     g.hud.radio('CENTRAL', `${c.code}, ${c.name}, ${L.locationName(s.x, s.z)}. Any unit in the vicinity?`, 'call');
     g.audio.radio();
     return c;
   }
   // ---- three-card monte: dealer + shill + marks around a cardboard box, a lookout watching the block ----
-  stageMonte(c, s, fx, fz) {
-    const g = this.g, nx = -fz, nz = fx, box = { x: s.x, z: s.z, removed: false };
+  stageMonte(c, s, fx, fz, cx, cz) {
+    const g = this.g, nx = cx, nz = cz, box = { x: s.x, z: s.z, removed: false };
     c.props = [this.prop('monte', s.x, s.z, Math.atan2(nx, nz))]; c.pressureWin = 4;
     c.thanks = ['He took me for forty bucks!', 'I knew it was rigged!', 'Hey — can I get my money back?'];
     const dealer = this.makePerp(s.x + nx * 0.85, s.z + nz * 0.85, null); dealer.p.toughness = rand(0.2, 0.5); dealer.contraband = 'a deck of shaved cards'; dealer.cash = Math.round(rand(150, 500)); dealer.name = 'Monte dealer';
@@ -194,7 +200,7 @@ export class Crimes {
       if (c.spotT > 1.8) this.monteScatter(c, pp);
     };
     for (const p of [dealer, shill, look]) { p.setState('act'); c.perps.push(p); p.onConfront = () => { this.monteScatter(c, look.dead ? p : look); return false; }; }
-    c.dealer = dealer; c.lookout = look;
+    c.dealer = dealer; c.lookout = look; c.axis = { x: fx, z: fz }; // sidewalk direction (lookout sits 10 m up it)
   }
   monteScatter(c, who) {
     if (c.scattered) return; c.scattered = true;
@@ -205,11 +211,11 @@ export class Crimes {
     c.victims.length = 0;
   }
   // ---- bodega holdup → hostage standoff if Danny walks in on it ----
-  stageHoldup(c, s, fx, fz) {
-    const g = this.g; let nx = -fz, nz = fx;
-    const a = L.isSolid(s.x + nx * 3.5, s.z + nz * 3.5), b = L.isSolid(s.x - nx * 3.5, s.z - nz * 3.5);
-    if (!a && !b) return false; if (!a) { nx = -nx; nz = -nz; }
-    const door = { x: s.x + nx * 1.1, z: s.z + nz * 1.1 };
+  stageHoldup(c, s, fx, fz, cx, cz) {
+    const g = this.g, nx = -cx, nz = -cz; // toward the storefronts
+    let k = 0; while (k < 6 && !L.isSolid(s.x + nx * (k + 0.7), s.z + nz * (k + 0.7))) k += 0.25;
+    if (k >= 6) return false; // no storefront here (park edge)
+    const door = { x: s.x + nx * k, z: s.z + nz * k };
     const clerk = this.makeVictim(door.x, door.z); clerk.scriptAnim = 'handsup'; clerk.name = pick(['Mr. Kim', 'Sal Esposito', 'Mrs. Alvarez', 'Hakim']);
     const rob = this.makePerp(door.x - nx * 1.7, door.z - nz * 1.7, 'gun'); rob.p.toughness = rand(0.45, 0.85); rob.cash = Math.round(rand(300, 1200)); rob.contraband = 'the register cash'; rob.name = 'Stick-up man';
     clerk.faceTarget = rob; c.clerk = clerk; c.door = door; c.pressureWin = 9;

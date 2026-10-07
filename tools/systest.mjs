@@ -45,7 +45,7 @@ const tests = {
   },
   async mission(p) {
     return p.evaluate(() => {
-      const g = __game, D = __dbg, m = g.mission, s = []; D.start(true); ff(1); D.skipCut(); ff(1); s.push(m.step);
+      const g = __game, D = __dbg, m = g.mission.cur, s = []; D.start(true); ff(1); D.skipCut(); ff(1); s.push(m.step);
       g.teleport(m.buyPos.x, m.buyPos.z + 18); ff(2); s.push(m.step);
       D.skipCut(); ff(1); s.push(m.step);
       __dbg.enterNearest(); ff(4); s.push(`chase car speed ${m.car.speed.toFixed(1)} dist ${Math.hypot(m.car.x - g.player.pos.x, m.car.z - g.player.pos.z).toFixed(0)} player car ${g.player.car?.type}`);

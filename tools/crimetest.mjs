@@ -39,10 +39,11 @@ await run('monte-spotted-scatters', () => {
   const c = g.crimes.spawn('monte'); if (!c) return { pass: false, why: 'no spawn' };
   ff(1); const lk = c.lookout; // walk straight up the lookout's sightline with the shield out
   // stand 28 m out on the lookout's sightline (beyond the 22 m confront range): only his eyes can blow it
-  place(lk.x + Math.sin(lk.h) * 28, lk.z + Math.cos(lk.h) * 28, lk.x, lk.z);
+  place(lk.x + c.axis.x * 28, lk.z + c.axis.z * 28, lk.x, lk.z); // up the open sidewalk
+  c.spotT = 0; // suspicion from before we walked into position doesn't count
   let t = 0; for (; t < 8 && !c.scattered; t += 0.1) { lk.h = Math.atan2(g.player.pos.x - lk.x, g.player.pos.z - lk.z); ff(0.1); }
-  const states = c.perps.map(p => p.state);
-  return { pass: !!c.scattered && t > 1.2 && t < 4 && states.every(s => s === 'flee' || s === 'surrender' || s === 'confronted'), t: +t.toFixed(1), states };
+  const states = c.perps.map(p => p.state), P = g.player.pos;
+  return { pass: !!c.scattered && t > 1.2 && t < 4 && states.every(s => s === 'flee' || s === 'surrender' || s === 'confronted'), t: +t.toFixed(1), states, spotT: c.spotT, d: Math.round(Math.hypot(P.x - lk.x, P.z - lk.z)), los: __dbg.L.hasLOS(lk.x, lk.z, P.x, P.z, 2), car: !!g.player.car, over: g.over };
 });
 await run('monte-sneak-collar', () => {
   const g = __game, D = __dbg; D.start(false); D.hour(14); ff(1);

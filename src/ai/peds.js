@@ -102,9 +102,17 @@ export function steerTo(p, tx, tz, speed, dt, turn = 10) {
 }
 export function moveAway(p, fx, fz, speed, dt) {
   let ax = p.x - fx, az = p.z - fz; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l;
-  // prefer running along the sidewalk/street axis rather than into walls
-  const tx = p.x + ax * 6, tz = p.z + az * 6;
-  if (L.isSolid(tx, tz)) { if (Math.abs(ax) > Math.abs(az)) { az = Math.sign(az || 1); ax = 0; } else { ax = Math.sign(ax || 1); az = 0; } }
+  // blocked ahead: run along whichever street axis is open, preferring the one that still leads away
+  // (the old version could pick the walled axis and pin a fleeing perp against a storefront)
+  if (L.isSolid(p.x + ax * 6, p.z + az * 6) || L.isSolid(p.x + ax * 2, p.z + az * 2)) {
+    const sx = Math.sign(ax) || 1, sz = Math.sign(az) || 1;
+    let best = null;
+    for (const [x, z] of [[sx, 0], [0, sz], [0, -sz], [-sx, 0]]) {
+      if (L.isSolid(p.x + x * 4, p.z + z * 4)) continue;
+      const sc = x * ax + z * az; if (!best || sc > best.sc) best = { x, z, sc };
+    }
+    if (best) { ax = best.x; az = best.z; }
+  }
   return steerTo(p, p.x + ax * 5, p.z + az * 5, speed, dt, 8);
 }
 

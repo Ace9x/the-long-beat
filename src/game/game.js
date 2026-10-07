@@ -13,7 +13,7 @@ import { Player } from './player.js';
 import { Combat } from './combat.js';
 import { Effects } from './effects.js';
 import { Rep } from './rep.js';
-import { Mission } from './mission.js';
+import { Missions } from './missions.js';
 import { Cutscene } from './cutscene.js';
 import { Traffic } from '../ai/traffic.js';
 import { Crowd } from '../ai/peds.js';
@@ -59,7 +59,7 @@ export class Game {
     this.police = new Police(this);
     this.crimes = new Crimes(this);
     this.cutscene = new Cutscene(this);
-    this.mission = new Mission(this);
+    this.mission = new Missions(this);
     this.menus = new Menus(this);
     // the player's unmarked car (a brown Fury-style detective sedan) parked at the curb
     this.headlight = new THREE.SpotLight(0xfff0d0, 0, 60, 0.5, 0.5, 1.2); this.scene.add(this.headlight); this.scene.add(this.headlight.target);
@@ -235,7 +235,7 @@ export class Game {
     if (p.flags.found && p.role !== 'cop') return { hold: 1.1, text: 'Arrest (contraband found)', action: () => this.arrest(p) };
     if ((p.state === 'witness' || p.state === 'calling') && p.report) return { text: 'Badge: "I\'m handling it"', action: () => this.badgeFlash(), alt: () => this.intimidate(p), altText: 'Intimidate' };
     if (p.flags.cashOffer) return { text: 'Voucher the cash (by the book)', action: () => { p.flags.cashOffer = 0; this.rep.change({ badge: 1 }, 'Vouchered cash'); }, alt: () => { this.money += p.flags.cashOffer; this.rep.change({ pad: 3 }, `Pocketed $${p.flags.cashOffer}`); p.flags.cashOffer = 0; }, altText: 'Pocket it' };
-    if (p.role === 'informant' && this.mission.step === 'drive') return { text: 'Talk to Teddy', action: () => this.mission.burn() };
+    const mi = this.mission.interaction(p); if (mi) return mi;
     if (p.role === 'civ' || (p.role === 'perp' && p.state !== 'fight' && p.state !== 'flee')) {
       if (p.state === 'frisked' || p.flags.frisked) return null;
       return { text: 'Stop & frisk', action: () => this.frisk(p) };
