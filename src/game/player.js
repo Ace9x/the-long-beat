@@ -57,7 +57,8 @@ export class Player {
     this.camYaw -= input.mouse.dx * sens; this.camPitch = clamp(this.camPitch + input.mouse.dy * sens * (g.settings.invertY ? -1 : 1), -0.6, 1.0);
     if (Math.abs(input.mouse.dx) + Math.abs(input.mouse.dy) > 0) this.camIdle = 0; else this.camIdle += dt;
     if (this.health < 100 && g.time - this.lastDamageT > 7) this.health = Math.min(100, this.health + dt * 4);
-    this.surrendering = !this.car && input.down('KeyH');
+    if (this.surrenderLatch && (input.down('KeyW') || input.down('KeyS') || input.down('KeyA') || input.down('KeyD') || input.mouse.right)) this.surrenderLatch = false;
+    this.surrendering = !this.car && (input.down('KeyH') || !!this.surrenderLatch);
     if (!this.surrendering) this.bustProgress = Math.max(0, this.bustProgress - dt);
     if (this.car) this.updateCar(dt, input); else this.updateFoot(dt, input);
     if (input.hit('KeyF')) this.toggleCar();
@@ -177,11 +178,11 @@ export class Player {
     }
     if (it && it.alt && input.hit('KeyG')) it.alt();
   }
-  toggleCar() {
+  toggleCar(force = false) {
     const g = this.g;
     if (this.car) {
       const c = this.car;
-      if (c.speed > 6) return;
+      if (c.speed > 6 && !force) return;
       const lx = Math.cos(c.h), lz = -Math.sin(c.h); // driver side (left)
       let x = c.x + lx * (c.halfW + 0.7), z = c.z + lz * (c.halfW + 0.7);
       if (L.isSolid(x, z)) { x = c.x - lx * (c.halfW + 0.7); z = c.z - lz * (c.halfW + 0.7); }
@@ -204,8 +205,9 @@ export class Player {
     const st = (input.down('KeyA') ? 1 : 0) - (input.down('KeyD') ? 1 : 0);
     c.steer = damp(c.steer, st, st === 0 ? 8 : 5, dt);
     c.handbrake = input.down('Space'); c.brake = 0;
+    if (this.autopilot) this.autopilot(c, dt); // test hook (tools/*.mjs): scripted driver overrides input
     if (input.hit('KeyQ')) { c.siren = !c.siren; if (c.siren) g.hud.toast(c.type === 'police' ? 'Siren ON' : 'Kojak light ON — traffic yields'); }
-    if (input.hit('KeyH')) g.audio.honk(c.x, c.z, 0.4);
+    if (input.hit('KeyH')) { if (g.police.carBust) { this.toggleCar(true); this.surrenderLatch = true; return; } g.audio.honk(c.x, c.z, 0.4); }
     this.pos.set(c.x, 0, c.z); this.yaw = c.h; this.speed = c.speed;
     this.aiming = false; this.weaponOut = false;
     const rpm = (Math.abs(c.fwdSpeed) % 14) / 14 + Math.min(1, Math.abs(c.fwdSpeed) / 40);

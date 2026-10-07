@@ -84,6 +84,7 @@ export class HUD {
       // prompt
       const it = P.interact, pr = $('prompt');
       if (it && !g.cutscene.active) { pr.style.display = 'block'; pr.innerHTML = `<kbd>${it.hold ? 'HOLD E' : 'E'}</kbd>${it.text}${it.alt ? `  &nbsp; <kbd>G</kbd>${it.altText}` : ''}${it.hold ? `<div class="hold" style="width:${(P.holdE / it.hold) * 100}%"></div>` : ''}`; }
+      else if (pol.carBust) { pr.style.display = 'block'; pr.innerHTML = `<b style="color:#ff6a5a">OUT OF THE CAR!</b> &nbsp;drive off to run · <kbd>H</kbd>step out & surrender<div class="hold" style="width:${(P.carBustProgress || 0) * 100}%;background:#ff4a3a"></div>`; }
       else if (P.surrendering && pol.level) { pr.style.display = 'block'; pr.innerHTML = `<kbd>H</kbd>Surrendering… ${(P.bustProgress * 100) | 0}%`; }
       else pr.style.display = 'none';
     }

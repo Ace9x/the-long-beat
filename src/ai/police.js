@@ -21,6 +21,7 @@ export class Police {
     this.lastEscT = -100; this.pending = 0; this.hollowT = 0; this.boloT = 0; this.cold = null;
     this.units = []; this.beat = []; this.suspicion = 0; this.dispatchT = 0; this.percT = 0;
     this.sirenCars = []; this.firedAtCopsT = -100; this.desc = null; this.reason = '';
+    this.roadblocks = []; this.rbT = 0; this.carBust = false; this.pursuers = []; this.stats = { pits: 0, roadblocks: 0, carBusts: 0 };
   }
   get searching() { return this.level >= 2 && !this.seen; }
   get searchRadius() { return SEARCH_R[Math.floor(this.level)] || 0; }
@@ -51,7 +52,16 @@ export class Police {
   }
   // lastSeen must be where a watcher actually saw Danny (sampled at the perception tick), never his
   // current position — otherwise a stale 'seen' flag drags the search zone along after a teleport/respawn.
-  spotted(pos) { const P = pos || this.seenPos || this.g.player.pos; this.lastSeen = { x: P.x, z: P.z, t: this.g.time }; this.evadeT = 0; }
+  spotted(pos) {
+    const pl = this.g.player, P = pos || this.seenPos || pl.pos, mv = !pos && pl.car ? pl.car : null; // radio: position + direction of travel
+    this.lastSeen = { x: P.x, z: P.z, t: this.g.time, vx: mv ? mv.vx : 0, vz: mv ? mv.vz : 0 }; this.evadeT = 0;
+  }
+  // Where the search is centred: last seen, dead-reckoned along the radioed heading for a few seconds.
+  get searchCenter() {
+    const s = this.lastSeen; if (!s) return null;
+    const k = Math.min(this.evadeT, 5);
+    return { x: clamp(s.x + (s.vx || 0) * k, 0, L.aveX(L.NBX)), z: clamp(s.z + (s.vz || 0) * k, 0, L.stZ(L.NBZ)) };
+  }
   resetPerception() { this.seen = false; this.seenPos = null; this.watchers = []; this.percT = 0; for (const c of this.allCops) c.seesPlayer = false; for (const u of this.units) u.seesPlayer = false; }
   clear(msg) {
     if (this.level >= 1) this.cold = { level: this.level, until: this.g.time + 360, desc: this.desc };
@@ -158,7 +168,7 @@ export class Police {
     u.state = 'respond'; u.t = 0;
   }
   unitLeave(u) {
-    if (u.state === 'patrol' || u.state === 'leave') return;
+    if (u.state === 'patrol' || u.state === 'leave' || u.state === 'roadblock') return;
     u.state = 'leave'; u.t = 0; u.car.siren = false;
     for (const c of u.crew) if (c.ped && !c.ped.dead) c.ped.setState('return');
   }
@@ -197,7 +207,8 @@ export class Police {
       }
       for (const u of this.units) {
         if (u.state === 'patrol' || u.state === 'onfoot' || u.state === 'leave') { u.seesPlayer = false; continue; }
-        u.seesPlayer = sees(u.car.x, u.car.z, u.car.h, tx, tz, 70 * lf * (inCar ? 1.25 : 1), 160) > 0;
+        const tail = u.state === 'pursue'; // a unit tailing with lights keeps contact all round, until LOS breaks
+        u.seesPlayer = sees(u.car.x, u.car.z, u.car.h, tx, tz, (tail ? 120 : 76) * Math.max(lf, tail ? 0.7 : 0) * (inCar ? 1.25 : 1), tail ? 360 : 160) > 0;
         if (u.seesPlayer) this.watchers.push(u);
       }
       // patrol cars can witness crimes too (seen via the crime hook) — and spot BOLO matches
@@ -229,7 +240,8 @@ export class Police {
       if (this.seen) { this.spotted(); this.seenT += dt; if (this.level < 3 && this.seenT > 60) this.escalate(3, 'evading arrest'); }
       else {
         this.evadeT += dt;
-        const out = this.lastSeen && Math.hypot(P.pos.x - this.lastSeen.x, P.pos.z - this.lastSeen.z) > this.searchRadius;
+        const sc = this.searchCenter, dSc = sc ? Math.hypot(P.pos.x - sc.x, P.pos.z - sc.z) : 0, R = this.searchRadius;
+        const out = sc && dSc > R && (this.evadeT > EVADE_T[Math.floor(this.level)] * 0.3 || dSc > R * 2); // gone, or clean out of the net for a while
         if (this.evadeT > EVADE_T[Math.floor(this.level)] || out) this.clear('All units, suspect lost. Resume patrol. BOLO stays active in the precinct.');
       }
     } else if (this.level >= 1) {
@@ -243,7 +255,7 @@ export class Police {
     if (this.dispatchT <= 0) {
       this.dispatchT = 1.2;
       const want = UNITS_FOR(Math.floor(this.level) || (this.level > 0 ? 0.5 : 0));
-      const active = this.units.filter(u => u.state !== 'patrol' && u.state !== 'leave');
+      const active = this.units.filter(u => u.state !== 'patrol' && u.state !== 'leave' && u.state !== 'roadblock');
       const tgt = this.level >= 2 ? this.lastSeen : this.incident;
       if (active.length < want && tgt) {
         let best = null, bd = 1e9;
@@ -253,6 +265,8 @@ export class Police {
       // beat cops join in
       for (const c of this.beat) if (!c.dead && c.state === 'beat' && this.level >= 1 && tgt && Math.hypot(c.x - tgt.x, c.z - tgt.z) < 150) c.setState(this.level >= 2 ? 'search' : 'investigate');
     }
+    this.pursuers = this.units.filter(u => u.state === 'pursue');
+    this.updateRoadblocks(dt);
     this.sirenCars.length = 0;
     for (let k = this.units.length - 1; k >= 0; k--) {
       const u = this.units[k];
@@ -261,7 +275,9 @@ export class Police {
       if (u.car.siren) this.sirenCars.push(u.car);
       if (u.remove) { this.units.splice(k, 1); }
     }
+    for (let k = this.units.length - 1; k >= 0; k--) if (this.units[k].remove) this.units.splice(k, 1);
     for (const c of cops) this.copThink(c, dt);
+    this.updateCarBust(dt);
     for (let k = this.beat.length - 1; k >= 0; k--) { const c = this.beat[k]; if (Math.hypot(c.x - P.pos.x, c.z - P.pos.z) > 220 && !g.inView(c.x, c.z)) { g.removePed(c); this.beat.splice(k, 1); } }
     // siren audio from the closest two
     const list = this.sirenCars.map(c => ({ x: c.x, z: c.z, d: Math.hypot(c.x - P.pos.x, c.z - P.pos.z), yelp: this.seen && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 40 })).sort((a, b) => a.d - b.d);
@@ -271,6 +287,7 @@ export class Police {
   updateUnit(u, dt) {
     const g = this.g, P = g.player, car = u.car;
     u.t += dt;
+    if (u.state === 'roadblock') { if (u.remove) return; for (const cc of u.cars) cc.siren = true; return; }
     if (car.dead && u.state !== 'leave' && u.state !== 'onfoot') this.deploy(u, this.level >= 2 ? 'chase' : 'investigate');
     if (u.state === 'patrol') return;
     const dP = Math.hypot(car.x - P.pos.x, car.z - P.pos.z);
@@ -278,7 +295,7 @@ export class Police {
     if (u.state === 'onfoot') car.siren = this.level >= 2;
     switch (u.state) {
       case 'respond': {
-        const tgt = this.level >= 2 ? this.lastSeen : this.incident;
+        const tgt = this.level >= 2 ? this.searchCenter : this.incident;
         if (!tgt) { this.unitLeave(u); break; }
         u.driver.ram = false; u.driver.arrive = 10;
         u.driver.goto(tgt.x, tgt.z, this.level >= 2 ? 34 : 24);
@@ -294,11 +311,8 @@ export class Police {
         if (P.car && P.car.speed < 2.5 && dP < 18 && this.level <= 3) { // suspect stopped: box him in and get out
           u.driver.stop(); this.deploy(u, 'arrest'); u.crew[0].ped?.sayLine('Out of the car! Hands where I can see em!', 3); break;
         }
-        if (P.car) {
-          const lead = 0.6;
-          u.driver.ram = this.level >= 3; u.driver.arrive = 0;
-          u.driver.goto(P.pos.x + P.car.vx * lead, P.pos.z + P.car.vz * lead, 40);
-        } else {
+        if (P.car) this.pursueCar(u, P.car);
+        else {
           u.driver.ram = false; u.driver.arrive = 8; u.driver.goto(P.pos.x, P.pos.z, 26);
           if (dP < 22) this.deploy(u, 'chase');
         }
@@ -308,7 +322,7 @@ export class Police {
       case 'search': {
         if (this.level < 2) { u.state = 'respond'; break; }
         if (this.seen && u.seesPlayer) { u.state = 'pursue'; break; }
-        const c = this.lastSeen, r = this.searchRadius * 0.6;
+        const c = this.searchCenter, r = this.searchRadius * 0.6;
         if (!u.searchPt || Math.hypot(car.x - u.searchPt.x, car.z - u.searchPt.z) < 14 || u.t > 25) {
           const a = Math.random() * 6.283, rr = Math.random() * r;
           const i = clamp(Math.round((c.x + Math.cos(a) * rr) / L.PX), 0, L.NBX), j = clamp(Math.round((c.z + Math.sin(a) * rr) / L.PZ), 0, L.NBZ);
@@ -345,11 +359,124 @@ export class Police {
     if (u.driver && u.state !== 'patrol') u.driver.update(dt, g);
   }
 
+  // Vehicle pursuit tactics: PIT from the rear quarter at CONTAINMENT+, box-in when the suspect slows.
+  pursueCar(u, pc) {
+    const g = this.g, car = u.car;
+    const fx = Math.sin(pc.h), fz = Math.cos(pc.h), lx = Math.cos(pc.h), lz = -Math.sin(pc.h);
+    const rx = car.x - pc.x, rz = car.z - pc.z, along = rx * fx + rz * fz, lat = rx * lx + rz * lz;
+    const ps = pc.speed;
+    u.driver.arrive = 0; u.pit = false;
+    const ufx = Math.sin(car.h), ufz = Math.cos(car.h), facing = ufx * fx + ufz * fz;
+    if (this.level < 4 && ps > 6 && along > 3 && facing < -0.2) { // oncoming: pull to the kerb side, let him pass, swing in behind
+      const side = lat >= 0 ? 1 : -1;
+      u.driver.ram = false; u.driver.arrive = 0;
+      u.driver.goto(car.x + lx * side * 5 + ufx * 10, car.z + lz * side * 5 + ufz * 10, Math.min(12, along * 0.3 + 4));
+      u.tactic = 'yield'; return;
+    }
+    u.tactic = 'chase';
+    if (this.level >= 3 && ps > 9 && along < -1 && along > -18 && Math.abs(lat) < 6 && g.time > (u.pitCd || 0)) {
+      const s = u.pitSide || (u.pitSide = lat >= 0.3 ? 1 : lat <= -0.3 ? -1 : (Math.random() < 0.5 ? 1 : -1));
+      u.pit = true; u.driver.ram = true; u.tactic = 'pit';
+      // phase 1: swing out beside the rear quarter (never park on the bumper); phase 2: steer the nose into it
+      const out = Math.abs(lat) < pc.halfW * 1.7 && along > -9;
+      const latT = out ? s * (pc.halfW * 2 + 1.4) : s * pc.halfW * 0.5, alT = out ? -pc.halfL * 1.4 : -pc.halfL * 0.45;
+      u.driver.goto(pc.x + fx * alT + lx * latT + pc.vx * 0.35, pc.z + fz * alT + lz * latT + pc.vz * 0.35, Math.max(ps + (out ? 3 : 6), 20));
+      return;
+    }
+    if (ps < 9) {
+      const rank = Math.max(0, this.pursuers.indexOf(u));
+      const slots = [[8, 0], [0, 3.8], [-7.5, 0], [0, -3.8]];
+      const [sf, sl] = slots[rank % 4];
+      u.driver.ram = false; u.driver.arrive = 1;
+      u.driver.goto(pc.x + fx * sf + lx * sl, pc.z + fz * sf + lz * sl, 24);
+      return;
+    }
+    u.driver.ram = this.level >= 3;
+    u.driver.goto(pc.x + pc.vx * 0.6, pc.z + pc.vz * 0.6, 40);
+  }
+  onPit(u, pc) { // called by Game.collidePair when a PIT-ing unit touches the player's car
+    const g = this.g;
+    u.pitCd = g.time + 7; u.pit = false; u.pitSide = 0; this.stats.pits++; pc.spinT = 1.3;
+    const lat = (u.car.x - pc.x) * Math.cos(pc.h) + (u.car.z - pc.z) * -Math.sin(pc.h);
+    pc.w += (lat >= 0 ? -1 : 1) * 3.6;
+    const sx = Math.cos(pc.h) * (lat >= 0 ? -1 : 1), sz = -Math.sin(pc.h) * (lat >= 0 ? -1 : 1);
+    pc.vx += sx * 4; pc.vz += sz * 4; pc.vx *= 0.8; pc.vz *= 0.8;
+    g.camShake(0.9); g.hud.radio('UNIT ' + (20 + u.id), 'PIT! PIT! Suspect vehicle is spinning out!', 'alert');
+  }
+  // Busting Danny in his car: cops covering a stopped car order him out; boxed in, they pull him out.
+  updateCarBust(dt) {
+    const g = this.g, P = g.player, pc = P.car;
+    const was = this.carBust; this.carBust = false;
+    if (!pc || g.over || this.level < 2 || this.level > 3 || pc.speed > 1.5) { P.carBustProgress = Math.max(0, (P.carBustProgress || 0) - dt * 0.6); return; }
+    const near = this.allCops.filter(c => !c.dead && c.state === 'arrest' && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 7.5);
+    if (!near.length) { P.carBustProgress = Math.max(0, (P.carBustProgress || 0) - dt * 0.6); return; }
+    this.carBust = true;
+    const boxed = near.length >= 2 || this.units.some(u => u.car !== pc && !u.car.removed && Math.hypot(u.car.x - pc.x, u.car.z - pc.z) < 11);
+    P.carBustProgress = (P.carBustProgress || 0) + dt / (boxed ? 4 : 7);
+    if (!was || g.time - (this.orderT || -9) > 4) { this.orderT = g.time; near[0].sayLine(pick(['OUT OF THE CAR! NOW!', 'Hands on the wheel!', 'Step out of the vehicle, Quiñones!', 'Engine off! Show me your hands!']), 3); }
+    if (P.carBustProgress >= 1) { P.carBustProgress = 0; this.stats.carBusts++; P.toggleCar(true); g.hud.subtitle('NYMP', 'They drag Danny out of the car and onto the hood.'); g.busted(); }
+  }
+  // Roadblocks at CONTAINMENT+: RMPs parked across the road a few blocks ahead, never placed in view.
+  updateRoadblocks(dt) {
+    const g = this.g, P = g.player.pos;
+    for (let k = this.roadblocks.length - 1; k >= 0; k--) {
+      const rb = this.roadblocks[k];
+      const far = Math.hypot(rb.x - P.x, rb.z - P.z) > 420 && !g.inView(rb.x, rb.z, 10);
+      if (far || (this.level < 3 && !g.inView(rb.x, rb.z, 10))) this.removeRoadblock(rb);
+    }
+    if (this.level < 3) return;
+    this.rbT -= dt; if (this.rbT > 0) return; this.rbT = 5;
+    if (this.roadblocks.length >= (this.level >= 4 ? 3 : 2)) return;
+    this.spawnRoadblock();
+  }
+  spawnRoadblock() {
+    const g = this.g, P = g.player, pc = P.car;
+    const h = pc ? (pc.speed > 2 ? Math.atan2(pc.vx, pc.vz) : pc.h) : P.yaw;
+    const fx = Math.sin(h), fz = Math.cos(h), alongAve = Math.abs(fz) >= Math.abs(fx);
+    const i = clamp(Math.round(P.pos.x / L.PX), 0, L.NBX), j = clamp(Math.round(P.pos.z / L.PZ), 0, L.NBZ);
+    for (const k of [6, 5, 7, 4, 3, 2]) { // far enough down a straight avenue to sit inside the fog, never popping in view
+      let x, z, carH, across;
+      if (alongAve) { const jj = j + Math.sign(fz || 1) * k; if (jj < 0 || jj > L.NBZ) continue; x = L.aveX(i); z = L.stZ(jj) - Math.sign(fz || 1) * (L.SWD / 2 + 4); carH = Math.PI / 2; across = [1, 0]; }
+      else { const ii = i + Math.sign(fx || 1) * k; if (ii < 0 || ii > L.NBX) continue; z = L.stZ(j); x = L.aveX(ii) - Math.sign(fx || 1) * (L.AW / 2 + 4); carH = 0; across = [0, 1]; }
+      if (this.roadblocks.some(rb => Math.hypot(rb.x - x, rb.z - z) < 30)) continue;
+      const dd = Math.hypot(x - P.pos.x, z - P.pos.z);
+      if (g.inView(x, z, 12) || dd < 110 || dd > 340) continue; // crosstown blocks are 104 m: only 2–3 ahead fit
+      const half = alongAve ? L.AW / 2 : L.SWD / 2;
+      const offs = this.level >= 4 ? [-half + 3.2, 0, half - 3.2] : [-half * 0.42, half * 0.42];
+      const cars = offs.map((o, n) => {
+        const car = new Vehicle(n === 1 && this.level >= 4 ? 'van' : 'police', this.level >= 4 && n === 1 ? '#1d2b4f' : '#fff', g.era, g.T);
+        car.setPose(x + across[0] * o, z + across[1] * o, carH + (n % 2 ? Math.PI : 0) + rand(-0.12, 0.12));
+        car.mode = 'parked'; car.driver = 'cop'; car.siren = true; car.roadblock = true; car.keep = true;
+        g.scene.add(car.mesh); g.vehicles.push(car); return car;
+      });
+      const u = { id: ++UID, car: cars[0], cars, driver: null, crew: [], state: 'roadblock', t: 0 };
+      for (const car of cars) car.unit = u;
+      const back = alongAve ? [0, -Math.sign(fz || 1) * -3] : [-Math.sign(fx || 1) * -3, 0];
+      for (const o of [-half * 0.25, half * 0.25]) {
+        const c = this.makeCop(x + across[0] * o + back[0], z + across[1] * o + back[1]);
+        c.unit = u; c.human.showGun(true); c.setState('hold'); c.post = { x: c.x, z: c.z }; u.crew.push({ ped: c });
+      }
+      const rb = { x, z, u }; u.rb = rb; this.roadblocks.push(rb); this.units.push(u); this.stats.roadblocks++;
+      g.hud.radio('CENTRAL', `Roadblock in place, ${L.locationName(x, z)}. Units hold the line.`, 'alert');
+      return rb;
+    }
+    return null;
+  }
+  removeRoadblock(rb) {
+    const g = this.g;
+    for (const c of rb.u.crew) if (c.ped) g.removePed(c.ped);
+    for (const car of rb.u.cars) if (car !== g.player.car) g.removeVehicle(car);
+    rb.u.remove = true;
+    this.roadblocks.splice(this.roadblocks.indexOf(rb), 1);
+  }
+
   copThink(c, dt) {
     const g = this.g, P = g.player;
     c.stateT -= dt;
     const d = Math.hypot(c.x - P.pos.x, c.z - P.pos.z);
     const hostile = this.level >= 2 || (P.rep.rogue >= 100 && this.level >= 1);
+    // felony stop: a stopped car at CONTAINMENT and no shots fired → guns drawn, order him out (shooting is for HUNT+ or a fight)
+    const felony = !!P.car && P.car.speed < 2 && this.level <= 3 && g.time - this.firedAtCopsT >= 20;
     if (c.flags.staggerT > 0) { c.flags.staggerT -= dt; c.anim = 'stagger'; c.speed = 0; c.vx = c.vz = 0; return; }
     switch (c.state) {
       case 'beat': walkRing(c, dt, g); c.anim = c.speed > 0.1 ? 'walk' : 'idle'; c.animSpeed = c.speed; c.human.showGun(false);
@@ -383,9 +510,9 @@ export class Police {
         c.human.showGun(true);
         if (!hostile) { c.setState('return'); break; }
         if (!c.seesPlayer && !this.seen) { c.setState('search'); break; }
-        const shoot = this.level >= 3 || g.time - this.firedAtCopsT < 20 || (P.weaponOut && P.aimingAtCop && this.level >= 2);
+        const shoot = (this.level >= 3 && !felony) || g.time - this.firedAtCopsT < 20 || (P.weaponOut && P.aimingAtCop && this.level >= 2);
         if (shoot && d < 38 && c.seesPlayer) { c.setState('shoot'); break; }
-        if (d < 9 && (!P.car || P.car.speed < 2) && this.level <= 2) { c.setState('arrest'); c.sayLine(pick(['Freeze! Hands where I can see em!', 'On the ground! NOW!', "Don't move, Quiñones!"])); break; }
+        if (d < 9 && (!P.car || P.car.speed < 2) && (this.level <= 2 || felony)) { c.setState('arrest'); c.sayLine(pick(['Freeze! Hands where I can see em!', 'On the ground! NOW!', "Don't move, Quiñones!"])); break; }
         steerTo(c, P.pos.x, P.pos.z, 6.3, dt); c.anim = 'run'; c.animSpeed = c.speed;
         break;
       }
@@ -396,7 +523,7 @@ export class Police {
         if (d > 1.6) { steerTo(c, P.pos.x, P.pos.z, 2.0, dt); c.anim = 'aim'; c.animSpeed = c.speed; } else { c.speed = 0; c.vx = c.vz = 0; c.anim = 'aim'; }
         if (d > 12 || (P.car && P.car.speed > 3)) c.setState('chase');
         if (P.surrendering && d < 3) { P.bustProgress = (P.bustProgress || 0) + dt / 2.5; if (P.bustProgress >= 1) g.busted(); }
-        if ((this.level >= 3 || g.time - this.firedAtCopsT < 20) && c.seesPlayer) c.setState('shoot');
+        if (((this.level >= 3 && !felony) || g.time - this.firedAtCopsT < 20) && c.seesPlayer) c.setState('shoot');
         break;
       }
       case 'shoot': {
@@ -404,9 +531,18 @@ export class Police {
         if (!hostile) { c.setState('return'); break; }
         faceTo(c, P.pos.x, P.pos.z, dt); c.anim = 'aim'; c.speed = 0; c.vx = c.vz = 0;
         c.attackT = (c.attackT || rand(0.4, 1)) - dt;
-        if (!c.seesPlayer || d > 45) { c.setState('chase'); break; }
+        if (!c.seesPlayer || d > 45 || (felony && !c.post)) { c.setState(c.post ? 'hold' : 'chase'); break; }
         if (d > 25) { steerTo(c, P.pos.x, P.pos.z, 2.2, dt); c.animSpeed = c.speed; }
         if (c.attackT <= 0) { c.attackT = rand(0.55, 1.2) / (this.level >= 4 ? 1.6 : 1); g.combat.npcShoot(c, P, this.level >= 4 ? 0.55 : 0.42); }
+        break;
+      }
+      case 'hold': { // roadblock officer: hold position behind the cars, weapon on the approach
+        c.human.showGun(true); c.speed = 0; c.vx = c.vz = 0; c.anim = 'aim';
+        if (c.post && Math.hypot(c.x - c.post.x, c.z - c.post.z) > 1) { steerTo(c, c.post.x, c.post.z, 2.5, dt); c.anim = 'run'; c.animSpeed = c.speed; }
+        faceTo(c, P.pos.x, P.pos.z, dt);
+        if (!hostile) break;
+        if (c.seesPlayer && d < 40 && ((this.level >= 3 && !felony) || P.car === null)) c.setState('shoot');
+        if (!P.car && d < 9) c.setState('arrest');
         break;
       }
       case 'return': {

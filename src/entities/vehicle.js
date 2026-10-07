@@ -145,7 +145,7 @@ export class Vehicle {
     this.isNear = true;
     this.color = color;
     this.x = 0; this.z = 0; this.h = 0; this.vx = 0; this.vz = 0; this.w = 0;
-    this.steer = 0; this.throttle = 0; this.brake = 0; this.handbrake = false;
+    this.steer = 0; this.throttle = 0; this.brake = 0; this.handbrake = false; this.spinT = 0;
     this.health = 100; this.dead = false;
     this.driver = null; // 'player' | 'ai' | 'cop' | 'perp' | null
     this.mode = 'parked'; // 'lane' (kinematic traffic) | 'physics' | 'parked'
@@ -183,14 +183,15 @@ export class Vehicle {
     if (th === 0 && Math.abs(vf) < 0.3) vf *= 0.9;
     if (this.handbrake) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
     // lateral grip
-    const grip = this.handbrake ? 1.2 : D.grip * (Math.abs(vs) > 6 ? 0.55 : 1);
+    const spin = this.spinT > 0; if (spin) { this.spinT -= dt; vf -= vf * 0.9 * dt; } // PIT: rear breaks loose, car scrubs speed
+    const grip = spin ? 0.9 : this.handbrake ? 1.2 : D.grip * (Math.abs(vs) > 6 ? 0.55 : 1);
     vs *= Math.exp(-grip * dt);
     this.vx = fx * vf + rx * vs; this.vz = fz * vf + rz * vs;
     // steering → yaw rate (bicycle model, speed-limited steering)
     const sp = Math.abs(vf);
     const maxSteer = 0.62 / (1 + sp * 0.045);
-    const targetW = (vf * Math.tan(this.steer * maxSteer)) / 2.9 * (this.handbrake ? 1.55 : 1);
-    const k = this.handbrake ? 4 : 9;
+    const targetW = (vf * Math.tan(this.steer * maxSteer)) / 2.9 * (this.handbrake ? 1.55 : 1) * (spin ? 0.25 : 1); // spinning: steering barely bites
+    const k = spin ? 0.7 : this.handbrake ? 4 : 9;
     this.w += (targetW - this.w) * (1 - Math.exp(-k * dt));
     this.h = angleWrap(this.h + this.w * dt);
     this.x += this.vx * dt; this.z += this.vz * dt;

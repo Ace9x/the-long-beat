@@ -192,7 +192,13 @@ export class Game {
   enterCar(c) {
     const P = this.player;
     if (c.driver === 'perp' || c.dead && c.health <= -50) return;
-    if (c.driver === 'ai' || c.mode === 'lane') {
+    if (c.unit) { // any police car (patrol in lane mode, responder, roadblock): detach it from its unit first
+      if (this.police.level < 2) this.hud.toast('You borrowed an RMP. The sergeant will hear about this.');
+      const u = c.unit; c.unit = null; c.siren = false;
+      if (u.cars) u.cars = u.cars.filter(k => k !== c);
+      if (u.state === 'roadblock') { if (u.car === c && u.cars.length) u.car = u.cars[0]; }
+      else if (u.car === c) { for (const cr of u.crew) if (cr.ped && !cr.ped.dead) cr.ped.setState('return'); u.state = 'leave'; u.remove = true; u.driver = null; }
+    } else if (c.driver === 'ai' || c.mode === 'lane') {
       // commandeer with the badge
       const lx = Math.cos(c.h), lz = -Math.sin(c.h);
       const d = this.crowd.spawnCiv(c.x + lx * (c.halfW + 0.8), c.z + lz * (c.halfW + 0.8), null);
@@ -201,9 +207,6 @@ export class Game {
       else { d.setState('angry', 3); d.sayLine(pick(["Hey! That's my car!", 'You gotta be kiddin’ me!', 'Who pays for the gas?!'])); this.rep.change({ street: -1 }, 'Commandeered a vehicle'); }
       d.p.civic = 0; this.hud.subtitle('DANNY', 'Police emergency! I need your car!');
       clearTimeout(this._subT); this._subT = setTimeout(() => this.hud.subtitle('', ''), 1800);
-    } else if (c.driver === 'cop' && c.unit) {
-      if (this.police.level < 2) this.hud.toast('You borrowed an RMP. The sergeant will hear about this.');
-      c.unit.state = 'leave'; c.unit.remove = true; c.unit = null;
     }
     const i = this.traffic.cars.indexOf(c); if (i >= 0) this.traffic.cars.splice(i, 1);
     c.driver = 'player'; c.mode = 'physics'; c.keep = true; c.handbrake = false; c.drv = null;
@@ -419,7 +422,8 @@ export class Game {
       if (d < ra + rb && d > 1e-4) { const pp = ra + rb - d; if (pp > pen) { pen = pp; nx = dx / d; nz = dz / d; } }
     }
     if (pen <= 0) return;
-    const ma = a.mode === 'lane' ? a.def.mass * 3 : a.def.mass, mb = b.mode === 'lane' ? b.def.mass * 3 : b.def.mass;
+    const mm = (c) => c.def.mass * (c.mode === 'lane' ? 3 : c.mode === 'parked' ? (c.roadblock ? 6 : 2.5) : 1);
+    const ma = mm(a), mb = mm(b);
     const ia = 1 / ma, ib = 1 / mb, sum = ia + ib;
     if (a.mode === 'physics') { a.x -= nx * pen * ia / sum; a.z -= nz * pen * ia / sum; }
     if (b.mode === 'physics') { b.x += nx * pen * ib / sum; b.z += nz * pen * ib / sum; }
@@ -432,6 +436,8 @@ export class Game {
       if (c.mode === 'physics') { c.vx += s * nx * j * inv; c.vz += s * nz * j * inv; c.w += (Math.random() - 0.5) * hit * 0.08; }
       c.impact(hit);
     }
+    const PC = this.player.car;
+    if (PC && (a === PC || b === PC)) { const o = a === PC ? b : a; if (o.unit?.pit && hit > 0.35) { const lat = (o.x - PC.x) * Math.cos(PC.h) - (o.z - PC.z) * Math.sin(PC.h); if (Math.abs(lat) > PC.halfW * 0.55) this.police.onPit(o.unit, PC); } }
     if (hit > 3) {
       const P = this.player;
       this.audio.crash((a.x + b.x) / 2, (a.z + b.z) / 2, hit / 12);

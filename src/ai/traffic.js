@@ -60,10 +60,10 @@ export class Traffic {
       }
     }
     for (let k = this.cars.length - 1; k >= 0; k--) {
-      const c = this.cars[k];
+      const c = this.cars[k]; if (!c) continue;
       const d = Math.hypot(c.x - P.x, c.z - P.z);
       if (c.driver === 'player' || c.keep) { this.cars.splice(k, 1); continue; } // stolen: no longer traffic
-      if (d > 260 && !g.inView(c.x, c.z, 4)) { g.removeVehicle(c); this.cars.splice(k, 1); continue; }
+      if (d > 260 && !g.inView(c.x, c.z, 4)) { g.removeVehicle(c); continue; } // removeVehicle already splices this.cars
       if (c.mode === 'lane') this.drive(c, dt);
       else if (c.mode === 'physics') this.wrecked(c, dt);
     }
@@ -104,7 +104,7 @@ export class Traffic {
         if (!go && dist > -0.5) target = Math.min(target, Math.sqrt(Math.max(0, 2 * 5.5 * (dist - 0.3))));
         if (go && dist < 1.5) { ai.committed = nIdx; this.maybeTurn(c, nIdx, max); }
       }
-      if (!inBounds) { g.removeVehicle(c); this.cars.splice(this.cars.indexOf(c), 1); return; }
+      if (!inBounds) { g.removeVehicle(c); return; }
     }
     // car following / obstacles
     let honk = false;
