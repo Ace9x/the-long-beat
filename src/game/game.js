@@ -301,6 +301,7 @@ export class Game {
   respawn(x, z) {
     this.over = false; this.police.clear(null); this.police.cold = null;
     if (this.player.car) { this.player.car.driver = null; this.player.car = null; }
+    this.police.resetPerception();
     this.player.spawn(x, z, 0); this.player.clip = 15; this.player.reserve = Math.max(this.player.reserve, 45); this.player.surrendering = false; this.player.bustProgress = 0;
     this.hud.big('');
   }
@@ -309,6 +310,7 @@ export class Game {
     const P = this.player;
     if (P.car) { P.car.x = x; P.car.z = z; P.car.vx = P.car.vz = 0; } else P.pos.set(x, L.CURB_H, z);
     P.camPos.set(x, 3, z + 4);
+    this.police.resetPerception();
     for (const c of [...this.traffic.cars]) this.removeVehicle(c);
     for (const p of [...this.crowd.peds]) this.removePed(p);
     this.time = Math.max(this.time, 0); this.respawnBurst = 2;

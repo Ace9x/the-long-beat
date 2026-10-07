@@ -49,7 +49,10 @@ export class Police {
     g.hud.radio('CENTRAL', msgs[n] || msgs[lvl], n >= 2 ? 'alert' : 'info');
     if (n >= 2 && was < 2) g.audio.radio();
   }
-  spotted() { const P = this.g.player.pos; this.lastSeen = { x: P.x, z: P.z, t: this.g.time }; this.evadeT = 0; }
+  // lastSeen must be where a watcher actually saw Danny (sampled at the perception tick), never his
+  // current position — otherwise a stale 'seen' flag drags the search zone along after a teleport/respawn.
+  spotted(pos) { const P = pos || this.seenPos || this.g.player.pos; this.lastSeen = { x: P.x, z: P.z, t: this.g.time }; this.evadeT = 0; }
+  resetPerception() { this.seen = false; this.seenPos = null; this.watchers = []; this.percT = 0; for (const c of this.allCops) c.seesPlayer = false; for (const u of this.units) u.seesPlayer = false; }
   clear(msg) {
     if (this.level >= 1) this.cold = { level: this.level, until: this.g.time + 360, desc: this.desc };
     this.level = 0; this.pending = 0; this.seenT = 0; this.suspicion = 0;
@@ -187,7 +190,7 @@ export class Police {
       const lf = lightFactor(g);
       const tx = P.pos.x, tz = P.pos.z;
       const inCar = !!P.car;
-      this.seen = false; this.watchers = [];
+      this.seen = false; this.watchers = []; this.seenPos = { x: tx, z: tz };
       for (const c of cops) {
         c.seesPlayer = c.state !== 'down' && sees(c.x, c.z, c.h, tx, tz, 60 * lf * (inCar ? 1.25 : 1), 110) > 0;
         if (c.seesPlayer) { this.watchers.push(c); }
@@ -202,6 +205,7 @@ export class Police {
       const watchers = this.watchers.concat(this.units.filter(u => u.state === 'patrol' && u.seesPlayer));
       if (this.level >= 2) {
         this.seen = this.watchers.length > 0;
+        if (!this.seen) this.seenPos = null;
       } else if ((this.level >= 1 || this.cold) && watchers.length) {
         // BOLO: suspicion meter fills by match × distance × light (eye icon)
         const m = this.matchScore();
