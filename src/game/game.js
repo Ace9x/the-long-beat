@@ -23,13 +23,15 @@ import { Crimes } from '../ai/crimes.js';
 import { civThink, civReact, perpThink, sees, lightFactor, say, rejoinRoutine } from '../ai/brain.js';
 import { HUD } from '../ui/hud.js';
 import { Menus } from '../ui/menus.js';
+import { initialSettings } from './settings.js';
 
-export const DEFAULTS = { postFX: true, bloom: true, grain: true, shadows: true, renderScale: 1, drawDist: 520, traffic: 1, peds: 1, timeScale: 60, fov: 62, mouseSens: 1, invertY: false, volume: 0.8, era: 1985, miniZoom: 1.35 };
 const SPAWN = { x: L.aveX(3) + L.AW / 2 + 2.5, z: L.stZ(18) + 20 }; // 8th Ave & W 42nd St, the Deuce
 
 export class Game {
   constructor() {
-    this.settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('longbeat.settings') || '{}') };
+    const boot = initialSettings();
+    this.settings = boot.settings;
+    this._autoLow = boot.autoLow;
     this.era = this.settings.era;
     this.vehicles = []; this.peds = []; this.time = 0; this.paused = true; this.started = false; this.money = 250;
     this.carHash = new SpatialHash(16); this.pedHash = new SpatialHash(8); this.listeners = {};

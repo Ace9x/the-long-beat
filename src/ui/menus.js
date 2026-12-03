@@ -1,5 +1,6 @@
 // Title screen + pause menu (controls, graphics/gameplay settings, era switch, mission restart, teleports).
 import * as L from '../world/layout.js';
+import { QUALITY_PRESETS } from '../game/settings.js';
 
 const CONTROLS = [
   ['WASD', 'Move / drive'], ['Mouse', 'Orbit camera'], ['Shift', 'Sprint'], ['Space', 'Jump · handbrake in car'],
@@ -20,7 +21,8 @@ export class Menus {
       <div class="eras">${[1975, 1985, 1995].map(e => `<button data-era="${e}" class="${e === game.era ? 'sel' : ''}">${e}</button>`).join('')}</div>
       <div><button class="go" id="go-story">▶ STORY: BUY AND BUST <small>1985</small></button> <button class="go" id="go-numbers">▶ NUMBERS BANK <small>1975</small></button> <button class="go" id="go-free" style="font-size:18px">FREE PATROL</button></div>
       <div class="keys">WASD move · Mouse look · Shift sprint · RMB aim · LMB shoot/punch · Q badge · F car · E cuff/frisk · Esc pause<br>
-      An original prototype. NYMP is a fictional police department. Procedural city & audio.</div>`;
+      An original prototype. NYMP is a fictional police department. Procedural city &amp; audio.<br>
+      Desktop keyboard + mouse. On a modest PC, graphics start on LOW — press Esc after you start to raise them.</div>`;
     document.body.appendChild(t);
     t.querySelectorAll('[data-era]').forEach(b => b.onclick = () => { this.g.setEra(+b.dataset.era); t.querySelectorAll('[data-era]').forEach(x => x.classList.toggle('sel', x === b)); t.querySelector('#tera').textContent = b.dataset.era; });
     t.querySelector('#go-story').onclick = () => this.start(true, 'buybust');
@@ -59,6 +61,7 @@ export class Menus {
         <div class="col"><h3>CONTROLS</h3><table>${CONTROLS.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
           <h3>TELEPORT</h3><div>${PLACES.map(([n], i) => `<button data-tp="${i}" style="font-size:12px;padding:5px 9px">${n}</button>`).join('')}</div></div>
         <div class="col"><h3>GRAPHICS</h3>
+          <div>${['low','medium','high'].map(q => `<button data-quality="${q}" style="font-size:12px;padding:5px 9px${q === 'high' && s.renderScale === 1 && s.shadows ? ';background:#ffcf6a;color:#111' : q === 'low' && !s.shadows && s.renderScale <= 0.7 ? ';background:#ffcf6a;color:#111' : q === 'medium' && !s.shadows && s.renderScale > 0.7 && s.renderScale < 1 ? ';background:#ffcf6a;color:#111' : ''}">${q.toUpperCase()}</button>`).join(' ')}</div>
           ${check('postFX', 'Post-processing (grade/vignette)')}${check('bloom', 'Bloom')}${check('grain', 'Film grain')}${check('shadows', 'Shadows')}
           ${slider('renderScale', 'Render scale', 0.5, 1, 0.05)}${slider('drawDist', 'Draw distance', 250, 900, 25)}${slider('fov', 'Field of view', 50, 85, 1)}
           <h3>GAMEPLAY</h3>${slider('traffic', 'Traffic density', 0.2, 1.3, 0.05)}${slider('peds', 'Pedestrian density', 0.2, 1.4, 0.05)}
@@ -72,6 +75,9 @@ export class Menus {
     P.querySelectorAll('[data-hour]').forEach(b => b.onclick = () => { g.sky.hour = +b.dataset.hour; this.render(); });
     P.querySelectorAll('[data-era]').forEach(b => b.onclick = () => { g.setEra(+b.dataset.era); this.render(); });
     P.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { const [, i, j] = PLACES[+b.dataset.tp]; g.teleport(L.aveX(i) + L.AW / 2 + 2, L.stZ(j) + 14); this.togglePause(); });
+    P.querySelectorAll('[data-quality]').forEach(b => b.onclick = () => {
+      Object.assign(s, QUALITY_PRESETS[b.dataset.quality]); g.applySettings(); this.render();
+    });
     P.querySelectorAll('input').forEach(inp => inp.oninput = () => { s[inp.dataset.k] = inp.type === 'checkbox' ? inp.checked : +inp.value; g.applySettings(); });
   }
 }
