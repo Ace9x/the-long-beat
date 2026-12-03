@@ -49,9 +49,19 @@ export class Player {
     if (this.health <= 0) { this.health = 0; this.g.wasted(); }
     void from;
   }
+  // era switch: 1975 Danny is a uniformed patrolman, later a plain-clothes detective
+  rebuildHuman() {
+    const old = this.human, vis = old.root.visible, gunVis = old.gun ? old.gun.visible : false;
+    this.human = createHuman(randomLook('player'), 'player');
+    if (this.human.model === old.model) { this.human = old; return; }
+    this.human.addGun(); this.human.showGun(gunVis);
+    this.g.scene.remove(old.root); this.g.scene.add(this.human.root);
+    this.human.root.visible = vis; this.human.root.position.copy(old.root.position); this.human.root.rotation.y = old.root.rotation.y;
+  }
   spawn(x, z, yaw) { this.pos.set(x, L.CURB_H, z); this.yaw = yaw; this.camYaw = yaw + Math.PI; this.health = 100; this.car = null; this.human.root.visible = true; }
 
   update(dt, input) {
+    this.stamina = Math.min(100, Math.max(0, (this.stamina ?? 100) + (!this.car && this.speed > 4.2 ? -9 : 14) * dt)); // HUD stamina bar (display only)
     const g = this.g;
     // mouse look
     const sens = g.settings.mouseSens * 0.0022;

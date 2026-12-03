@@ -62,6 +62,7 @@ export class Menus {
           <h3>TELEPORT</h3><div>${PLACES.map(([n], i) => `<button data-tp="${i}" style="font-size:12px;padding:5px 9px">${n}</button>`).join('')}</div></div>
         <div class="col"><h3>GRAPHICS</h3>
           <div>${['low','medium','high'].map(q => `<button data-quality="${q}" style="font-size:12px;padding:5px 9px${q === 'high' && s.renderScale === 1 && s.shadows ? ';background:#ffcf6a;color:#111' : q === 'low' && !s.shadows && s.renderScale <= 0.7 ? ';background:#ffcf6a;color:#111' : q === 'medium' && !s.shadows && s.renderScale > 0.7 && s.renderScale < 1 ? ';background:#ffcf6a;color:#111' : ''}">${q.toUpperCase()}</button>`).join(' ')}</div>
+          <div><button id="rain" style="font-size:12px;padding:5px 9px">RAIN: ${(s.rain || 'auto').toUpperCase()}</button> ${check('ao', 'Ambient occlusion')}</div>
           ${check('postFX', 'Post-processing (grade/vignette)')}${check('bloom', 'Bloom')}${check('grain', 'Film grain')}${check('shadows', 'Shadows')}
           ${slider('renderScale', 'Render scale', 0.5, 1, 0.05)}${slider('drawDist', 'Draw distance', 250, 900, 25)}${slider('fov', 'Field of view', 50, 85, 1)}
           <h3>GAMEPLAY</h3>${slider('traffic', 'Traffic density', 0.2, 1.3, 0.05)}${slider('peds', 'Pedestrian density', 0.2, 1.4, 0.05)}
@@ -76,8 +77,13 @@ export class Menus {
     P.querySelectorAll('[data-era]').forEach(b => b.onclick = () => { g.setEra(+b.dataset.era); this.render(); });
     P.querySelectorAll('[data-tp]').forEach(b => b.onclick = () => { const [, i, j] = PLACES[+b.dataset.tp]; g.teleport(L.aveX(i) + L.AW / 2 + 2, L.stZ(j) + 14); this.togglePause(); });
     P.querySelectorAll('[data-quality]').forEach(b => b.onclick = () => {
-      Object.assign(s, QUALITY_PRESETS[b.dataset.quality]); g.applySettings(); this.render();
+      const before = s.quality;
+      Object.assign(s, QUALITY_PRESETS[b.dataset.quality]); g.applySettings();
+      // the tier also picks textures and people models, which load at startup: reload to swap them
+      if (before !== s.quality) { location.reload(); return; }
+      this.render();
     });
+    P.querySelector('#rain').onclick = () => { s.rain = { auto: 'on', on: 'off', off: 'auto' }[s.rain || 'auto']; g.applySettings(); this.render(); };
     P.querySelectorAll('input').forEach(inp => inp.oninput = () => { s[inp.dataset.k] = inp.type === 'checkbox' ? inp.checked : +inp.value; g.applySettings(); });
   }
 }

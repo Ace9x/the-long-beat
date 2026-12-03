@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 const GradeShader = {
   uniforms: {
@@ -40,7 +41,7 @@ const GradeShader = {
 
 export const ERA_GRADES = {
   1975: { lift: [0.05, 0.035, 0.015], gain: [1.1, 1.0, 0.82], sat: 0.8, contrast: 1.1, grain: 0.09, chroma: 0, lamp: [1.0, 0.5, 0.15] },
-  1985: { lift: [0.03, 0.015, 0.05], gain: [1.06, 0.98, 1.0], sat: 0.95, contrast: 1.1, grain: 0.06, chroma: 1.2, lamp: [1.0, 0.52, 0.18] },
+  1985: { lift: [0.03, 0.015, 0.05], gain: [1.06, 0.98, 1.0], sat: 0.95, contrast: 1.1, grain: 0.06, chroma: 0.45, lamp: [1.0, 0.52, 0.18] },
   1995: { lift: [0.01, 0.025, 0.045], gain: [0.97, 1.0, 1.06], sat: 0.85, contrast: 1.04, grain: 0.03, chroma: 0, lamp: [0.95, 0.75, 0.5] },
 };
 
@@ -50,12 +51,26 @@ export class Post {
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(scene, camera));
     const s = renderer.getSize(new THREE.Vector2());
+    this.size = s.clone();
     this.bloom = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), 0.5, 0.55, 0.82);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
     this.enabled = true; this.bloomOn = true; this.grainOn = true;
+  }
+  // ambient occlusion (High): contact shadows under cars, in doorways, where walls meet the street
+  setAO(on) {
+    if (on && !this.ao) {
+      const s = this.size;
+      this.ao = new GTAOPass(this.scene, this.camera, s.x, s.y);
+      this.ao.output = GTAOPass.OUTPUT.Default; this.ao.blendIntensity = 0.85;
+      this.ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.5, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+      this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      this.composer.insertPass(this.ao, 1);
+      if (this.pr) this.ao.setSize(this.size.x * this.pr, this.size.y * this.pr);
+    }
+    if (this.ao) this.ao.enabled = !!on;
   }
   setEra(era) {
     const g = ERA_GRADES[era], u = this.grade.uniforms;
@@ -64,7 +79,7 @@ export class Post {
   }
   setSize(w, h, pr) {
     this.composer.setPixelRatio(pr);
-    this.composer.setSize(w, h);
+    this.composer.setSize(w, h); this.size.set(w, h); this.pr = pr;
     this.bloom.resolution.set(w / 2, h / 2);
     this.grade.uniforms.uRes.value.set(w, h);
   }
@@ -74,8 +89,8 @@ export class Post {
     u.uTime.value += dt;
     u.uGrain.value = this.grainOn ? this.baseGrain * (1 + night * 0.6) : 0;
     this.bloom.enabled = this.bloomOn;
-    this.bloom.strength = 0.25 + night * 0.55;
-    this.bloom.threshold = 0.85 - night * 0.15;
+    this.bloom.strength = 0.22 + night * 0.3;
+    this.bloom.threshold = 0.88 + night * 0.04;
     this.composer.render(dt);
   }
 }

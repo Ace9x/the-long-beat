@@ -21,6 +21,8 @@ import { Post, ERA_GRADES } from '../core/post.js';
 import { G, patchCityLight } from './citylight.js';
 import { StylizedMaterials } from './materials.js';
 import { setLook } from './registry.js';
+import { ENV, WET } from './photo.js';
+import { Rain } from './rain.js';
 
 export class StylizedLook {
   constructor(game) {
@@ -40,11 +42,56 @@ export class StylizedLook {
   applySettings(s) {
     this.post.enabled = s.postFX; this.post.bloomOn = s.bloom; this.post.grainOn = s.grain;
     this.renderer.shadowMap.enabled = s.shadows; this.sky.sun.castShadow = s.shadows;
+    const sr = s.shadowRes || 2048; if (this.sky.sun.shadow.mapSize.x !== sr) { this.sky.sun.shadow.mapSize.set(sr, sr); this.sky.sun.shadow.map?.dispose(); this.sky.sun.shadow.map = null; }
+    this.post.setAO(s.postFX && s.ao);
     this.sky.fogScale = 650 / s.drawDist;
   }
   resize(w, h, pr) { this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h); this.post.setSize(w, h, pr); }
-  update(dt, timeScale, focus, era) { this.sky.update(dt, timeScale, focus, era); G.uTime.value += dt; this.materials.update(this.sky.night); }
-  render(dt) { this.post.render(dt, this.sky.night); }
+  update(dt, timeScale, focus, era) {
+    this.sky.update(dt, timeScale, focus, era); G.uTime.value += dt; this.materials.update(this.sky.night);
+    const s = this.g.settings;
+    // wet streets: rain 'on' soaks, 'auto' = damp at night (the city's been rained on), 'off' dry
+    // 'auto': a drizzle after dark on Medium/High (True Crime-style wet nights), streets damp at night on Low
+    const raining = s.rain === 'on' ? 1 : s.rain === 'off' ? 0 : (s.quality !== 'low' ? Math.max(0, this.sky.night - 0.5) * 1.2 : 0);
+    const wetWant = s.rain === 'off' ? 0 : Math.max(raining, this.sky.night * 0.7);
+    WET.value += (wetWant - WET.value) * Math.min(1, dt * 0.5 + (this.wetInit ? 0 : 1)); this.wetInit = true;
+    if (raining > 0 && !this.rain) this.rain = new Rain(this.g.scene, s.quality === 'high' ? 4000 : s.quality === 'medium' ? 2500 : 1200);
+    this.rain?.update(dt, this.g.camera, raining, this.sky.night, G.uLampColor.value);
+    if (s.quality !== 'low') this.updateEnv();
+  }
+  // reflection probe: PMREM of a tiny sky scene, rebuilt when the hour moves a little
+  updateEnv() {
+    const h = this.sky.hour; if (this.envHour != null && Math.abs(h - this.envHour) < 0.2) return;
+    this.envHour = h;
+    if (!this.envScene) {
+      this.pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.envU = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uNight: { value: 0 }, uLamp: { value: new THREE.Color() } };
+      const m = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: this.envU, depthWrite: false,
+        vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: `uniform vec3 uTop, uHor, uGlow, uLamp; uniform float uNight; varying vec3 vD;
+          float h21(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
+          void main(){ float y = vD.y;
+            vec3 c = mix(uHor, uTop, smoothstep(0.0, 0.6, y));
+            c += uGlow * 0.35 * exp(-abs(y) * 8.0);
+            // city: dark building walls around the horizon with warm lit windows at night
+            float a = atan(vD.z, vD.x) * 24.0; vec2 cell = vec2(floor(a), floor(y * 40.0));
+            float wall = 1.0 - smoothstep(0.18, 0.34, y + h21(vec2(floor(a), 0.0)) * 0.12);
+            vec3 wallC = mix(uHor * 0.35, vec3(0.02, 0.02, 0.025), uNight);
+            vec3 win = uLamp * step(0.72, h21(cell)) * uNight * 2.0 * step(0.0, y);
+            c = mix(c, wallC + win, wall * step(-0.02, y));
+            if (y < -0.02) c = mix(uHor * 0.25, uLamp * 0.25, uNight) ;
+            gl_FragColor = vec4(c, 1.0); }` });
+      this.envScene = new THREE.Scene(); this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), m));
+    }
+    const su = this.sky.uniforms;
+    this.envU.uTop.value.copy(su.uTop.value); this.envU.uHor.value.copy(su.uHorizon.value); this.envU.uGlow.value.copy(su.uGlow.value);
+    this.envU.uNight.value = this.sky.night; this.envU.uLamp.value.copy(G.uLampColor.value);
+    const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 20, { size: 128 });
+    ENV.tex = this.envRT.texture; ENV.k = 0.75 - this.sky.night * 0.2;
+    for (const ref of ENV.mats) { const m = ref.deref(); if (!m) { ENV.mats.delete(ref); continue; } const first = !m.envMap; m.envMap = ENV.tex; m.envMapIntensity = (m.userData.envK ?? 1) * ENV.k; if (first) m.needsUpdate = true; }
+    old?.dispose();
+  }
+  render(dt) { window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.08; this.post.render(dt, this.sky.night); }
 }
 
 export const LOOKS = { stylized: StylizedLook };

@@ -10,10 +10,10 @@ export class HUD {
     const h = $('hud');
     h.innerHTML = `
       <div id="hurt"></div><div id="markers"></div>
-      <div id="radio"></div>
+      <div id="loc"><div class="name"></div><div class="sub"></div></div><div id="radio"></div>
       <div id="heat"><div id="stars"></div><div id="heatname"></div><div id="evade"><div></div></div><div id="bolo"></div><div id="clock"></div><div id="money"></div></div>
       <div id="objective" class="panel"></div><div id="toast" class="panel"></div>
-      <div id="mini"><canvas width="460" height="460"></canvas></div><div id="hp"><div></div></div>
+      <div id="mini"><canvas width="460" height="460"></canvas></div><div id="hp"><div></div></div><div id="hpst"><div></div></div>
       <div id="weap"></div>
       <div id="rep" class="panel">
         <div class="row"><b>BADGE</b><div class="bar"><div id="rb" style="left:0;background:#4a8cff"></div></div></div>
@@ -74,6 +74,8 @@ export class HUD {
       if (pol.searching) ev.firstChild.style.width = Math.max(0, 100 - pol.evadeT / EVADE_T[Math.floor(lvl)] * 100) + '%';
       $('bolo').textContent = lvl >= 1 || pol.cold ? `BOLO: ${pol.descText()}  ·  match ${(pol.matchScore() * 100) | 0}%` : '';
       $('clock').textContent = `${g.dateString()}  ·  ${g.sky.clockString()}`;
+      document.querySelector('#loc .sub').textContent = `${g.dateString()}  ·  ${g.sky.clockString()}`;
+      $('hpst').firstChild.style.width = (P.car ? Math.max(0, P.car.health / (P.car.maxHealth || 100) * 100) : (P.stamina ?? 100)) + '%';
       $('money').textContent = '$' + g.money.toLocaleString();
       $('hp').firstChild.style.width = P.health + '%';
       $('weap').innerHTML = P.car ? `<small>${P.car.type.toUpperCase()} · ${Math.round(P.car.speed * 2.237)} MPH${P.car.siren ? ' · 🚨' : ''}</small>${Math.max(0, Math.round(P.car.health / (P.car.maxHealth || 100) * 100))}%` : `<small>.38 SPECIAL${P.reloadT > 0 ? ' · RELOADING' : ''}</small>${P.clip}<span style="font-size:18px;color:#aaa"> / ${P.reserve}</span>`;
@@ -151,7 +153,7 @@ export class HUD {
       if (d * S > W * 0.42) { const [x, y] = edge(Math.atan2(dx, dz), 196); c.fillStyle = '#ffcf6a'; c.font = '26px Bungee'; c.textAlign = 'center'; c.fillText('◆', x, y + 9); }
     }
     { const [x, y] = edge(Math.PI, 205); c.fillStyle = '#ffcf6a'; c.font = '600 20px Oswald'; c.textAlign = 'center'; c.fillText('N', x, y + 7); }
-    c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, W - 44, W, 44); c.fillStyle = '#ffe2a8'; c.font = '500 22px Oswald'; c.fillText(L.locationName(P.pos.x, P.pos.z).toUpperCase(), W / 2, W - 15);
+    { const n = L.locationName(P.pos.x, P.pos.z).toUpperCase(), el = this._loc ||= document.querySelector('#loc .name'); if (el.textContent !== n) el.textContent = n; }
     { // district + crime pressure strip (fed by stopped / ignored crimes)
       const D = g.district(P.pos.x, P.pos.z), pr = D.pressure / 100;
       c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(0, 0, W, 30); c.font = '500 16px Oswald'; c.textAlign = 'left'; c.fillStyle = '#d8d0c0'; c.fillText(D.label, 10, 21);

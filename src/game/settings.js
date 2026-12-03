@@ -1,11 +1,11 @@
 // Graphics and gameplay defaults. Kept in its own module so the pause menu can
 // import presets without a circular import through game.js.
-export const DEFAULTS = { postFX: true, bloom: true, grain: true, shadows: true, renderScale: 1, drawDist: 520, traffic: 1, peds: 1, timeScale: 60, fov: 62, mouseSens: 1, invertY: false, volume: 0.8, era: 1985, miniZoom: 1.35 };
+export const DEFAULTS = { quality: 'high', rain: 'auto', ao: true, shadowRes: 2048, postFX: true, bloom: true, grain: true, shadows: true, renderScale: 1, drawDist: 520, traffic: 1, peds: 1, timeScale: 60, fov: 62, mouseSens: 1, invertY: false, volume: 0.8, era: 1985, miniZoom: 1.35 };
 // Lean presets for integrated GPUs / 4 GB machines (Intel UHD 610 class). Graphics-only keys; the rest stay at DEFAULTS.
 export const QUALITY_PRESETS = {
-  low:    { postFX: false, bloom: false, grain: false, shadows: false, renderScale: 0.65, drawDist: 280, traffic: 0.55, peds: 0.5 },
-  medium: { postFX: true,  bloom: false, grain: false, shadows: false, renderScale: 0.85, drawDist: 400, traffic: 0.8,  peds: 0.8 },
-  high:   { postFX: true,  bloom: true,  grain: true,  shadows: true,  renderScale: 1,    drawDist: 520, traffic: 1,    peds: 1 },
+  low:    { quality: 'low', ao: false, shadowRes: 1024, postFX: false, bloom: false, grain: false, shadows: false, renderScale: 0.65, drawDist: 280, traffic: 0.55, peds: 0.5 },
+  medium: { quality: 'medium', ao: false, shadowRes: 1024, postFX: true,  bloom: true, grain: false, shadows: true, renderScale: 0.85, drawDist: 400, traffic: 0.8,  peds: 0.8 },
+  high:   { quality: 'high', ao: true, shadowRes: 2048, postFX: true,  bloom: true,  grain: true,  shadows: true,  renderScale: 1,    drawDist: 520, traffic: 1,    peds: 1 },
 };
 
 export function isLowEndGPU() {
@@ -38,5 +38,10 @@ export function initialSettings() {
   const autoLow = !key && !stored && isLowEndGPU();
   const preset = key || (autoLow ? 'low' : null);
   const seed = { ...DEFAULTS, ...(preset ? QUALITY_PRESETS[preset] : {}) };
+  // settings saved before quality tiers existed: infer the tier from what was stored (a Low machine stays Low)
+  if (stored && !stored.quality) {
+    stored.quality = !stored.shadows && stored.renderScale <= 0.7 ? 'low' : !stored.shadows ? 'medium' : 'high';
+    Object.assign(stored, { ...QUALITY_PRESETS[stored.quality], ...stored });
+  }
   return { settings: { ...seed, ...(preset ? {} : (stored || {})) }, autoLow, preset };
 }

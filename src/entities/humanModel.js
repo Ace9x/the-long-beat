@@ -16,6 +16,23 @@ const FALLBACK = {
 const ONCE = new Set(['dead', 'down', 'tackle', 'punch', 'kneel']);
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _d = new THREE.Vector3();
 
+// Palette characters (tools/build-people.mjs): one material whose 16-cell palette texture holds every
+// original material colour. Each ped gets its own tiny palette so clothes, skin and hair follow its look.
+const _c = new THREE.Color();
+function paletteMaterial(base, tint, look) {
+  const { cells, colors } = base.userData, N = 16, data = new Uint8Array(N * 4).fill(255);
+  for (const [name, i] of Object.entries(cells)) {
+    const f = tint[name] || (/^skin/i.test(name) ? 'skin' : /^hair/i.test(name) || name === 'Eyebrows' || name === 'Moustache' ? 'hair' : null);
+    if (f && look?.[f]) { _c.set(look[f]); if (/darker/i.test(name)) _c.multiplyScalar(0.8); if (name === 'Eyebrows') _c.multiplyScalar(0.6); }
+    else _c.setRGB(colors[i][0], colors[i][1], colors[i][2]); // stored linear
+    _c.getRGB(_c, THREE.SRGBColorSpace);
+    data[i * 4] = Math.round(_c.r * 255); data[i * 4 + 1] = Math.round(_c.g * 255); data[i * 4 + 2] = Math.round(_c.b * 255);
+  }
+  const t = new THREE.DataTexture(data, N, 1); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
+  const m = base.clone(); m.map = t; m.userData = { adopted: false }; m.roughness = 0.82; m.metalness = 0;
+  return m;
+}
+
 export class GltfHuman {
   constructor(entry, look) {
     this.entry = entry; this.look = look; this.model = entry.url;
@@ -26,6 +43,8 @@ export class GltfHuman {
     inst.traverse(o => {
       if (o.isMesh) {
         o.castShadow = true; o.frustumCulled = !o.isSkinnedMesh; // skinned bounds don't follow the pose
+        const pal = o.material?.userData?.cells ? paletteMaterial(o.material, tint, look) : null;
+        if (pal) { o.material = adoptMaterial(pal); return; }
         const f = tint[o.material?.name] || tint[o.name];
         o.material = adoptMaterial(o.material, f && look?.[f] ? { tint: look[f] } : undefined);
       }
@@ -44,6 +63,7 @@ export class GltfHuman {
       const clip = THREE.AnimationClip.findByName(entry.animations, name);
       if (clip) { const a = this.mixer.clipAction(clip); if (ONCE.has(k)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } this.actions[k] = a; }
     }
+    if (entry.hat === 'cop' && this.bones.head) this.addCopCap(entry.height || 1.8);
     this.phase = Math.random() * 10; this.anim = null; this.cur = null; this.animT = 0; this.gun = null; this.cell = null;
   }
   play(name, fade = 0.2) {
@@ -65,6 +85,11 @@ export class GltfHuman {
     const k = tip ? Math.min(1, this.animT / 0.45) : 0; // no death clip: fall over like the procedural rig
     this.mesh.rotation.x = -Math.PI / 2 * k; this.mesh.position.y = 0.12 * k; this.mesh.position.z = 0.9 * k;
     if (anim === 'aim' || opts.aim) this.aimArms(opts.aimPitch || 0);
+    else if ((anim === 'handsup' || anim === 'kneel') && !this.actions.handsup) {
+      const q = this.root.getWorldQuaternion(_q); this.pointArms(_d.set(0, 1, 0.15).applyQuaternion(q).normalize());
+    } else if (anim === 'cuffed' && !this.actions.cuffed) {
+      const q = this.root.getWorldQuaternion(_q); this.pointArms(_d.set(0, -1, -0.35).applyQuaternion(q).normalize());
+    }
   }
   // rig-agnostic aim: point each upper arm's child (forearm) along the facing direction, pitched
   aimArms(pitch) {
@@ -76,6 +101,32 @@ export class GltfHuman {
       const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
       const local = dir.clone().applyQuaternion(pq).normalize();
       b.quaternion.setFromUnitVectors(child.position.clone().normalize(), local);
+    }
+  }
+  addCopCap(height) { // eight-point-ish patrol cap: crown, band, visor, shield
+    this.root.updateMatrixWorld(true);
+    const hy = this.bones.head.getWorldPosition(new THREE.Vector3()).y;
+    const g = new THREE.Group();
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.115, 0.07, 10), mat('copCap'));
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.116, 0.116, 0.045, 10), mat('gunMetal'));
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 10, 1, false, -1.1, 2.2), mat('gunMetal'));
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.01), mat('badgeGold'));
+    crown.position.y = 0.06; band.position.y = 0.012; visor.position.set(0, -0.005, 0.06); visor.scale.z = 1.3; shield.position.set(0, 0.03, 0.118);
+    g.add(crown, band, visor, shield);
+    const top = height - 0.06 - hy; // cap sits on the crown of the head
+    const h = this.bones.head; h.add(g);
+    const s = h.getWorldScale(new THREE.Vector3()), rs = this.root.getWorldScale(new THREE.Vector3());
+    g.scale.set(rs.x / (s.x || 1), rs.y / (s.y || 1), rs.z / (s.z || 1)); g.position.set(0, top * rs.y / (s.y || 1), 0);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    this.cap = g;
+  }
+  // point both upper arms along a world direction (hands up / cuffed behind)
+  pointArms(dirWorld) {
+    this.root.updateMatrixWorld(true);
+    for (const b of [this.bones.uArmR, this.bones.uArmL]) {
+      const child = b?.children.find(c => c.isBone); if (!child || !b.parent) continue;
+      const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+      b.quaternion.setFromUnitVectors(child.position.clone().normalize(), dirWorld.clone().applyQuaternion(pq).normalize());
     }
   }
   addGun() {
@@ -98,7 +149,7 @@ export class GltfHuman {
 // Human factory: glTF model for the role when the manifest has one, otherwise the procedural rig.
 export function createHuman(look, role = 'civ') {
   const seed = look?.seed ?? Math.random();
-  const e = models().human(role, seed);
+  const e = models().human(role, seed, look ? !!look.female : undefined);
   if (e) { try { return new GltfHuman(e, look); } catch (err) { console.warn('[models] human fallback', role, err); } }
   return new Human(look);
 }

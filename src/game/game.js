@@ -1,8 +1,9 @@
 // Game: owns the world, runs the simulation loop, routes events between systems.
 import * as THREE from 'three';
 import * as L from '../world/layout.js';
-import { buildTextures, setAniso } from '../world/textures.js';
+import { buildTextures, setAniso, setPhotoWalls, setTexDetail } from '../world/textures.js';
 import { ModelLibrary, setModels } from '../render/models.js';
+import { loadPhotoTextures, PHOTO } from '../render/photo.js';
 import { City } from '../world/city.js';
 import { Train } from '../world/train.js';
 import { createLook } from '../render/look.js';
@@ -46,11 +47,14 @@ export class Game {
     const r = this.renderer = this.look.renderer;
     this.sky = this.look.sky; this.post = this.look.post;
     setAniso(Math.min(8, r.capabilities.getMaxAnisotropy()));
+    // CC0 photo detail (brick, stone, asphalt, pavement); normal/roughness maps only above Low
+    await loadPhotoTextures(r, { normals: this.settings.quality !== 'low' });
+    setPhotoWalls(PHOTO.ready); setTexDetail(this.settings.quality === 'low' ? 1 : 2);
     this.T = buildTextures(); this.look.materials.setTextures(this.T);
     // optional glTF cars/people (public/models/manifest.json, or ?models=<name> for manifest.<name>.json); procedural fallback
     const mq = new URLSearchParams(location.search).get('models');
-    this.models = await new ModelLibrary().load(`models/manifest${mq ? '.' + mq.replace(/[^\w-]/g, '') : ''}.json`, document.baseURI);
-    setModels(this.models);
+    this.models = await new ModelLibrary().load(`models/manifest${mq ? '.' + mq.replace(/[^\w-]/g, '') : ''}.json`, document.baseURI, { hi: this.settings.quality !== 'low' && !/[?&]lowpeople/.test(location.search) });
+    setModels(this.models); this.models.era = this.era;
     setCarGlowTexture(this.T.glow);
     this.city = new City(this.scene, this.T);
     this.train = new Train(this.scene, this.city, this.T);
@@ -101,6 +105,7 @@ export class Game {
   setEra(era, initial) {
     this.era = era; this.settings.era = era;
     this.look.setEra(era);
+    if (this.models) { this.models.era = era; if (this.player && !initial) this.player.rebuildHuman(); }
     if (!initial) {
       for (const c of [...this.traffic.cars]) if (c.driver !== 'player') this.removeVehicle(c);
       this.traffic.cars.length = 0;

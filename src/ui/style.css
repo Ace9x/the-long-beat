@@ -96,3 +96,32 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; user-s
 #pause input[type=range] { width: 170px; }
 #pause select { background: #111; color: #ffcf6a; border: 1px solid #555; font: 14px Oswald; }
 #stats { font: 15px VT323; margin-top: 8px; color: #cfc; }
+/* ---- clean minimal HUD (stylized look): location top-left, objective top-right, round minimap bottom-left,
+   thin bars, button prompts bottom-right ---- */
+#hud { text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.panel { background: rgba(12,14,18,.42); border: 0; border-radius: 6px; backdrop-filter: blur(3px); }
+#loc { position: absolute; left: 22px; top: 18px; }
+#loc .name { font: 600 20px Oswald; letter-spacing: 3px; color: #fff; }
+#loc .sub { font: 400 13px Oswald; letter-spacing: 2px; color: rgba(255,236,200,.8); margin-top: 1px; }
+#radio { top: 74px; left: 22px; width: 360px; font-size: 18px; }
+#radio .msg { border-left-width: 2px; padding: 5px 9px; background: rgba(12,14,18,.38); }
+#radio .msg .who { font-size: 13px; }
+#objective { top: 18px; right: 22px; left: auto; transform: none; text-align: right; font: 500 16px Oswald; padding: 6px 12px; max-width: 420px; }
+#objective::before { content: '◆ '; color: #ffcf6a; font-size: 12px; }
+#heat { top: 60px; right: 22px; }
+#stars { font-size: 22px; height: 26px; } #stars span { width: 22px; }
+#clock { display: none; }
+#money { font: 600 18px Oswald; letter-spacing: 1px; }
+#mini { width: 176px; height: 176px; left: 22px; bottom: 34px; border: 2px solid rgba(255,255,255,.55); box-shadow: 0 4px 16px rgba(0,0,0,.5); }
+#hp { left: 22px; bottom: 20px; width: 176px; height: 4px; border: 0; border-radius: 2px; background: rgba(255,255,255,.18); }
+#hp > div { background: #f0503a; border-radius: 2px; }
+#hpst { position: absolute; left: 22px; bottom: 12px; width: 176px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); }
+#hpst > div { height: 100%; background: #7fd0ff; border-radius: 2px; width: 100%; }
+#weap { right: 22px; bottom: 150px; font: 600 26px Oswald; }
+#rep { right: 22px; bottom: 62px; width: 220px; padding: 6px 10px; }
+#rep .row { font: 500 10px Oswald; margin: 2px 0; } #rep .row b { width: 50px; font-weight: 500; opacity: .8; }
+#rep .bar { height: 3px; border-radius: 2px; }
+#replabel { font: 600 11px Oswald; letter-spacing: 2px; }
+#prompt { left: auto; right: 22px; bottom: 18px; transform: none; font: 500 15px Oswald; padding: 6px 12px; }
+#prompt kbd { font: 600 13px Oswald; background: #fff; color: #111; border-radius: 4px; padding: 1px 7px; box-shadow: 0 2px 0 rgba(0,0,0,.5); }
+#toast { top: auto; bottom: 230px; }

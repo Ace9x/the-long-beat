@@ -30,7 +30,7 @@ export class Mission {
     g.cutscene.play([
       { cam: [L.aveX(6), 160, L.stZ(22)], look: [L.aveX(4), 0, L.stZ(12)], dur: 6, text: 'NEW YORK CITY', sub: 'AUGUST 1985 — 94° AND RISING', style: 'title' },
       { cam: [L.aveX(3) + 30, 14, L.stZ(16) + 40], look: [L.aveX(2), 4, L.stZ(15)], dur: 6, text: 'The city is broke, the trains are painted, and crack is new on the corners of Hell\'s Kitchen.', style: 'type' },
-      { cam: [g.player.pos.x + 6, 3, g.player.pos.z + 6], look: [g.player.pos.x, 1.5, g.player.pos.z], dur: 5.5, text: 'Det. Danny Quiñones. Narcotics. Eleven years on the job.', speaker: 'NARRATION', style: 'type' },
+      { cam: [g.player.pos.x + 6, 3, g.player.pos.z + 6], look: [g.player.pos.x, 1.5, g.player.pos.z], dur: 5.5, text: 'Det. Danny Quiñones. Narcotics. Ten years on the job.', speaker: 'NARRATION', style: 'type' },
       { cam: [g.player.pos.x - 5, 2.2, g.player.pos.z + 4], look: [g.player.pos.x, 1.6, g.player.pos.z], dur: 6, text: "Danny, it's Mulcahy. Teddy's got a buy set up on 9th and 45th. Get over there and back him up. Don't be a hero.", speaker: 'CAPT. MULCAHY (radio)', style: 'sub' },
     ], () => this.toBuy());
   }

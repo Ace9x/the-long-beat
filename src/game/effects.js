@@ -88,7 +88,7 @@ export class Effects {
       if (Math.random() < dt * (v.stack ? 9 : 5)) {
         const y = v.stack ? 1.9 : 0.1, w = 0.25 + Math.sin(this.ventT * 0.3) * 0.15;
         const c = 0.75 + night * 0.1;
-        this.steam.emit(v.x + (Math.random() - 0.5) * 0.4, y, v.z + (Math.random() - 0.5) * 0.4, w + (Math.random() - 0.5) * 0.4, 1.3 + Math.random(), (Math.random() - 0.5) * 0.4, 5 + Math.random() * 2, 1.5, 7, c, c * 0.97, c * 0.94, 0.38, 0.25, -0.05);
+        this.steam.emit(v.x + (Math.random() - 0.5) * 0.4, y, v.z + (Math.random() - 0.5) * 0.4, w + (Math.random() - 0.5) * 0.4, 1.3 + Math.random(), (Math.random() - 0.5) * 0.4, 5 + Math.random() * 2, 1.5, 7, c, c * 0.97, c * 0.94, 0.2, 0.25, -0.05);
       }
     }
   }

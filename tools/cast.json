@@ -1,0 +1,154 @@
+{
+ "danny85": {
+  "gender": 1,
+  "age": 0.78,
+  "tone": 0.32,
+  "outfit": "male_elegantsuit01",
+  "shoes": "shoes01",
+  "hair": "short02",
+  "brows": "eyebrow002"
+ },
+ "danny75": {
+  "gender": 1,
+  "age": 0.62,
+  "tone": 0.32,
+  "outfit": "male_casualsuit01",
+  "shoes": "shoes01",
+  "hair": "short02",
+  "brows": "eyebrow002"
+ },
+ "cop_a": {
+  "gender": 1,
+  "age": 0.7,
+  "tone": 0.25,
+  "outfit": "male_casualsuit01",
+  "shoes": "shoes01",
+  "hair": "short01",
+  "brows": "eyebrow003"
+ },
+ "m_casual1": {
+  "gender": 1,
+  "age": 0.55,
+  "tone": 0.75,
+  "outfit": "male_casualsuit01",
+  "shoes": "shoes02",
+  "hair": "short04",
+  "brows": "eyebrow004"
+ },
+ "m_casual3": {
+  "gender": 1,
+  "age": 0.5,
+  "tone": 0.45,
+  "outfit": "male_casualsuit03",
+  "shoes": "shoes03",
+  "hair": "short03",
+  "brows": "eyebrow005"
+ },
+ "m_casual4": {
+  "gender": 1,
+  "age": 0.45,
+  "tone": 0.9,
+  "outfit": "male_casualsuit04",
+  "shoes": "shoes04",
+  "hair": "afro01",
+  "brows": "eyebrow006"
+ },
+ "m_casual5": {
+  "gender": 1,
+  "age": 0.6,
+  "tone": 0.2,
+  "outfit": "male_casualsuit05",
+  "shoes": "shoes05",
+  "hair": "short01",
+  "brows": "eyebrow007"
+ },
+ "m_casual6": {
+  "gender": 1,
+  "age": 0.5,
+  "tone": 0.55,
+  "outfit": "male_casualsuit06",
+  "shoes": "shoes06",
+  "hair": "short02",
+  "brows": "eyebrow008"
+ },
+ "m_dbl": {
+  "gender": 1,
+  "age": 0.85,
+  "tone": 0.3,
+  "outfit": "toigo_suit_with_dinner_jacket",
+  "shoes": "toigo_mj_cloth_shoes",
+  "hair": "short03",
+  "hat": "fedora01",
+  "brows": "eyebrow009"
+ },
+ "m_sweater": {
+  "gender": 1,
+  "age": 0.7,
+  "tone": 0.6,
+  "top": "toigo_fisherman_sweater",
+  "bottom": "toigo_wool_pants",
+  "outfit": "none",
+  "shoes": "shoes02",
+  "hair": "short04",
+  "brows": "eyebrow010",
+  "hat": "fedora_cocked"
+ },
+ "m_polo": {
+  "gender": 1,
+  "age": 0.4,
+  "tone": 0.85,
+  "top": "elvs_crude_t-shirt_male",
+  "bottom": "cortu_cargo_pants",
+  "outfit": "none",
+  "shoes": "shoes03",
+  "hair": "short01",
+  "brows": "eyebrow011"
+ },
+ "f_casual1": {
+  "gender": 0,
+  "age": 0.45,
+  "tone": 0.3,
+  "outfit": "female_casualsuit01",
+  "shoes": "shoes02",
+  "hair": "ponytail01",
+  "brows": "eyebrow006"
+ },
+ "f_casual2": {
+  "gender": 0,
+  "age": 0.5,
+  "tone": 0.85,
+  "outfit": "female_casualsuit02",
+  "shoes": "shoes02",
+  "hair": "bob01",
+  "brows": "eyebrow005"
+ },
+ "f_elegant": {
+  "gender": 0,
+  "age": 0.6,
+  "tone": 0.4,
+  "outfit": "female_elegantsuit01",
+  "shoes": "cortu_t-bar",
+  "hair": "braid01",
+  "brows": "eyebrow004"
+ },
+ "f_suit": {
+  "gender": 0,
+  "age": 0.55,
+  "tone": 0.6,
+  "outfit": "female_sportsuit01",
+  "shoes": "toigo_mj_cloth_shoes",
+  "hair": "bob02",
+  "brows": "eyebrow003"
+ },
+ "f_sweater": {
+  "gender": 0,
+  "age": 0.75,
+  "tone": 0.2,
+  "top": "toigo_fisherman_sweater",
+  "bottom": "toigo_wool_pants",
+  "outfit": "none",
+  "shoes": "shoes02",
+  "hair": "ponytail01",
+  "brows": "eyebrow002"
+ }
+}

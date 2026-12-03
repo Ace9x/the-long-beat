@@ -16,15 +16,18 @@ uniform float uNight;
 uniform vec3 uLampColor;
 uniform float uLampPower;
 varying vec3 vSLWorld;
+float slSpec; float slShin; vec3 slV;
 float lampTerm(vec3 p, vec3 n, vec3 L){
   vec3 d = L - p; float dd = dot(d,d);
-  float r2 = 150.0;
-  float att = 1.0 / (1.0 + dd / r2 * 3.0);
-  att *= clamp(1.0 - dd / 900.0, 0.0, 1.0);
+  vec3 ld = normalize(d);
+  slSpec += pow(max(dot(n, normalize(ld + slV)), 0.0), slShin) * (slShin + 8.0) / 25.0 / (1.0 + dd / 120.0) * step(0.0, dot(n, ld));
+  float att = 1.0 / (1.0 + dd / 38.0); // tight pools: bright under the lamp, dark between
+  att *= clamp(1.0 - dd / 620.0, 0.0, 1.0);
   float ndl = max(dot(n, normalize(d)), 0.0) * 0.85 + 0.15;
   return att * ndl;
 }
 vec3 streetLight(vec3 p, vec3 n){
+  slSpec = 0.0;
   if (uNight < 0.01) return vec3(0.0);
   if (p.x < ${CITY_MIN_X.toFixed(1)} || p.x > ${CITY_MAX_X.toFixed(1)} || p.z < ${CITY_MIN_Z.toFixed(1)} || p.z > ${CITY_MAX_Z.toFixed(1)}) return vec3(0.0);
   float s = 0.0;
@@ -46,12 +49,12 @@ vec3 streetLight(vec3 p, vec3 n){
     s += lampTerm(p, n, vec3(x, 7.4, j - 4.5));
     s += lampTerm(p, n, vec3(x, 7.4, j + 4.5));
   }
-  return uLampColor * s * uNight * uLampPower * 2.2;
+  return uLampColor * s * uNight * uLampPower * 1.9;
 }
 `;
 
 export function patchCityLight(mat, extra = {}) {
-  const prev = mat.onBeforeCompile;
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey && mat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : null;
   mat.onBeforeCompile = (shader, r) => {
     if (prev) prev(shader, r);
     shader.uniforms.uNight = G.uNight;
@@ -69,7 +72,18 @@ export function patchCityLight(mat, extra = {}) {
       .replace('#include <common>', '#include <common>\n' + LIGHT_FN)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { vec3 wn = inverseTransformDirection(normal, viewMatrix);
-          reflectedLight.directDiffuse += diffuseColor.rgb * streetLight(vSLWorld, wn); }`);
+          slV = normalize(cameraPosition - vSLWorld);
+          #ifdef STANDARD
+            slShin = 2.0 / max(0.002, pow(roughnessFactor, 4.0)); slShin = min(slShin, 900.0);
+          #else
+            slShin = 4.0;
+          #endif
+          vec3 sl = streetLight(vSLWorld, wn);
+          reflectedLight.directDiffuse += diffuseColor.rgb * sl;
+          #ifdef STANDARD
+            reflectedLight.directSpecular += uLampColor * slSpec * uNight * uLampPower * 0.9 * (1.0 - roughnessFactor * 0.85);
+          #endif
+        }`);
     if (extra.windows) {
       shader.uniforms.uGrid = { value: new THREE.Vector2(extra.windows.cols, extra.windows.rows) };
       shader.uniforms.uLitFrac = extra.windows.litFrac;
@@ -82,12 +96,13 @@ export function patchCityLight(mat, extra = {}) {
           float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
           float h2 = fract(h * 17.31 + cell.y * 0.13);
           float lit = step(1.0 - uLitFrac, h);
+          emissiveColor.rgb = vec3(emissiveColor.r);
           vec3 wc = mix(vec3(1.0, 0.68, 0.34), vec3(0.62, 0.78, 1.0), step(0.82, h2));
           wc = mix(wc, vec3(1.0, 0.92, 0.75), step(0.6, h2) * (1.0 - step(0.82, h2)));
-          totalEmissiveRadiance = emissiveColor.rgb * lit * wc * uNight * (0.35 + 0.9 * h2) * 1.6;
+          totalEmissiveRadiance = emissiveColor.rgb * lit * wc * uNight * (0.3 + 0.8 * h2) * 0.8;
         #endif`);
     }
   };
-  mat.customProgramCacheKey = () => (extra.windows ? 'cl-win' : 'cl') + (prev ? 'p' : '');
+  mat.customProgramCacheKey = () => (extra.windows ? 'cl-win' : 'cl') + (prev ? 'p' + (prevKey ? prevKey() : prev.toString().length) : '');
   return mat;
 }

@@ -2,7 +2,7 @@
 
 An original open-world police-crime prototype set in a fictional 1975/1985/1995 Manhattan.
 You play Det. Danny Quiñones of the fictional NYMP. Three.js (r186) and Vite. The city, characters, cars,
-textures and audio are all procedural. There are no third-party game assets and no trademarks.
+textures and audio are procedural, except the CC0 people, car and surface-texture assets listed in CREDITS.md. There are no trademarks.
 
 ## Play
 

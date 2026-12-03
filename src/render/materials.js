@@ -17,6 +17,8 @@
 import * as THREE from 'three';
 import { G } from './citylight.js';
 import { eraSignage } from '../world/textures.js';
+import { detailPatch, PHOTO, useEnv } from './photo.js';
+const FACADE_PHOTO = { tenement: 'brick_red', tenement2: 'brick_red2', brownstone: 'ashlar', prewar: 'brick_tan', prewar2: 'brick_paint', deco: 'limestone', warehouse: 'brick_dark', loft: 'limestone' };
 
 const P_VS = `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
@@ -32,7 +34,7 @@ const P_FS = `
 uniform sampler2D uMap; varying float vAlpha; varying vec3 vColor; varying float vFog;
 void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vColor * t.rgb, t.a * vAlpha * (1.0 - vFog)); }`;
 
-const PER_INSTANCE = new Set(['carPaint', 'carTaillight', 'policeStripe', 'lightbarRed', 'lightbarBlue', 'headlightPool', 'fxParticles', 'markerBeam', 'markerRing']);
+const PER_INSTANCE = new Set(['carLampGlow', 'carPaint', 'carTaillight', 'policeStripe', 'lightbarRed', 'lightbarBlue', 'headlightPool', 'fxParticles', 'markerBeam', 'markerRing']);
 
 export class StylizedMaterials {
   constructor(look) { this.look = look; this.T = null; this.cache = new Map(); this.litFrac = { value: 0.45 }; this.officeFrac = { value: 0.6 }; }
@@ -43,9 +45,11 @@ export class StylizedMaterials {
     if (Array.isArray(m)) return m.map(x => this.adopt(x, o));
     if (!m) return m;
     if (o.role === 'carPaint' || o.tint) {
-      const c = m.clone(); if (c.color) c.color.set(o.color ?? o.tint); c.userData.adopted = false;
+      const c = m.clone(); if (c.color) c.color.set(o.color ?? o.tint); c.userData.adopted = false; c.userData.envReg = false;
       return this.adopt(c);
     }
+    if (!m.userData.adopted && m.userData.paintMask) { paintMaskPatch(m); useEnv(m, 1.1); }
+    if (!m.userData.adopted && /glass/i.test(m.name)) useEnv(m, 1.3);
     if (!m.userData.adopted) { if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) this.look.patchMaterial(m, {}); m.userData.adopted = true; }
     return m;
   }
@@ -79,14 +83,15 @@ export class StylizedMaterials {
         const f = T.facades[o.style];
         const m = S({ map: f.map, emissiveMap: f.emis, emissive: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0 });
         if (o.style === 'modern') { m.roughness = 0.35; m.metalness = 0.3; }
+        if (FACADE_PHOTO[o.style]) detailPatch(m, { key: FACADE_PHOTO[o.style], mode: 'facade', rep: [f.mw, f.mh], normalScale: 0.7, strength: 0.5 });
         return lit(m, { windows: { cols: f.cols, rows: f.rows, litFrac: o.style === 'modern' || o.style === 'deco' ? this.officeFrac : this.litFrac } });
       }
       case 'store': return lit(S({ map: T.store.map, emissiveMap: T.store.emis, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.7 }));
-      case 'roof': return lit(S({ map: T.roof, vertexColors: true, roughness: 1 }));
+      case 'roof': return lit(PHOTO.ready ? detailPatch(S({ color: 0x9a948c, vertexColors: true, roughness: 1 }), { key: 'roof', mode: 'world', strength: 0.5 }) : S({ map: T.roof, vertexColors: true, roughness: 1 }));
       case 'trim': return lit(S({ vertexColors: true, roughness: 0.85 }));
-      case 'sidewalk': return lit(S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
+      case 'sidewalk': return lit(PHOTO.ready ? useEnv(detailPatch(S({ color: 0xb4aca2, vertexColors: true, roughness: 0.9 }), { key: 'pavement', mode: 'world', wet: true, normalScale: 0.8, strength: 0.55 }), 0.8) : S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
       case 'grass': return lit(S({ map: T.grass, vertexColors: true, roughness: 1 }));
-      case 'road': return lit(S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
+      case 'road': return lit(PHOTO.ready ? useEnv(detailPatch(S({ color: 0x9c9a98, roughness: 0.85, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, normalScale: 0.9, strength: 0.6 }), 1) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
       case 'mark': return lit(S({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       case 'graffiti': return lit(S({ map: T.graffiti, transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       case 'neon': return B({ vertexColors: true, toneMapped: false });
@@ -106,6 +111,7 @@ export class StylizedMaterials {
       case 'carPaint': return lit(S({ color: o.color, roughness: 0.42, metalness: 0.35 }));
       case 'carGlass': return lit(S({ color: 0x1b2632, roughness: 0.08, metalness: 0.9 }));
       case 'carTrim': return lit(S({ vertexColors: true, roughness: 0.6, metalness: 0.4 }));
+      case 'carLampGlow': return new THREE.SpriteMaterial({ map: T.glow, color: o.color ?? 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       case 'carHeadlight': return B({ color: 0xfff2d0, toneMapped: false });
       case 'carTaillight': return B({ color: 0x550000, toneMapped: false });
       case 'taxiSign': return S({ map: T?.taxiSign, emissiveMap: T?.taxiSign, emissive: 0xffffff, emissiveIntensity: 0.3 });
@@ -123,6 +129,8 @@ export class StylizedMaterials {
       case 'headlightPool': return B({ map: T.glow, color: 0xffe6b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
       // ---------------- people ----------------
       case 'human': return lit(S({ vertexColors: true, roughness: 0.8 }));
+      case 'copCap': return lit(S({ color: 0x0b1226, roughness: 0.7 }));
+      case 'badgeGold': return S({ color: 0xc9a227, roughness: 0.3, metalness: 0.8 });
       case 'gunMetal': return S({ color: 0x151515, roughness: 0.4, metalness: 0.6 });
       // ---------------- fx / markers ----------------
       case 'fxParticles': return new THREE.ShaderMaterial({ vertexShader: P_VS, fragmentShader: P_FS, uniforms: { uMap: { value: o.map }, uScale: { value: 400 } }, transparent: true, depthWrite: false, blending: o.additive ? THREE.AdditiveBlending : THREE.NormalBlending });
@@ -136,16 +144,40 @@ export class StylizedMaterials {
   update(night) {
     const c = (k) => this.cache.get(k);
     const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
-    if (c('store')) c('store').emissiveIntensity = (0.15 + night * 1.6) * sk;
-    if (c('billboard')) c('billboard').emissiveIntensity = night * 0.9;
+    if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.85) * sk;
+    if (c('billboard')) c('billboard').emissiveIntensity = night * 0.6;
     c('neon')?.color.setScalar((0.35 + night * 1.4) * nk);
     c('lampBulb')?.color.setRGB(1, 0.7, 0.4).multiplyScalar(0.25 + night * 2.2);
-    if (c('lampHalo')) c('lampHalo').opacity = night * 0.55;
+    if (c('lampHalo')) c('lampHalo').opacity = night * 0.35;
     c('subwayGlobe')?.color.setRGB(0.4, 1, 0.55).multiplyScalar(0.4 + night * 1.5);
     c('callBoxLamp')?.color.setRGB(1, 0.8, 0.5).multiplyScalar(0.3 + night * 2);
-    this.litFrac.value = 0.25 + night * 0.25;
+    this.litFrac.value = 0.22 + night * 0.18;
     this.officeFrac.value = 0.15 + night * 0.45;
   }
+}
+
+// Imported car bodies (tools/build-cars.mjs): base-colour alpha marks the paint, so material.color repaints
+// only the bodywork (shaded by the texture's own light/dark) and the paint is glossier than the trim.
+function paintMaskPatch(m) {
+  const ref = m.userData.paintRef || [0.6, 0.6, 0.6], lin = ref.map(v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const refL = Math.max(0.02, 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]);
+  m.transparent = false; m.alphaTest = 0;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    sh.uniforms.uPaintLum = { value: refL };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPaintLum;')
+      .replace('#include <map_fragment>', `float paintM = 0.0;
+        #ifdef USE_MAP
+          vec4 sdc = texture2D( map, vMapUv );
+          paintM = sdc.a;
+          float pl = clamp(dot(sdc.rgb, vec3(0.2126, 0.7152, 0.0722)) / uPaintLum, 0.35, 1.4);
+          diffuseColor.rgb = mix(sdc.rgb, diffuseColor.rgb * pl, paintM);
+        #endif`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.22, paintM);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.15, paintM);');
+  };
+  m.customProgramCacheKey = () => 'paintmask';
 }
 
 function waterMaterial() {

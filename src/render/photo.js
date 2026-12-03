@@ -1,0 +1,78 @@
+// CC0 photo detail (Poly Haven, built by tools/build-textures.mjs): loaded once before the city is built,
+// then applied by detailPatch() on top of the procedural materials. Missing files simply skip the patch.
+import * as THREE from 'three';
+export const PHOTO = { ready: false, meta: {}, tex: {}, normals: true };
+const _lin = (v) => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+export async function loadPhotoTextures(renderer, { normals = true, base = document.baseURI } = {}) {
+  PHOTO.normals = normals;
+  try {
+    const r = await fetch(new URL('textures/detail.json', base), { cache: 'no-cache' });
+    if (!r.ok) return PHOTO;
+    PHOTO.meta = await r.json();
+  } catch { return PHOTO; }
+  const L = new THREE.TextureLoader(), an = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const load = (f, srgb) => L.loadAsync(new URL('textures/' + f, base).href).then(t => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
+  }).catch(() => null);
+  const jobs = [];
+  for (const k of Object.keys(PHOTO.meta)) {
+    jobs.push(load(k + '.webp', true).then(t => { PHOTO.tex[k] = t; }));
+    if (normals) jobs.push(load(k + '_n.webp', false).then(t => { PHOTO.tex[k + '_n'] = t; }));
+    if (normals && (k === 'asphalt' || k === 'pavement')) jobs.push(load(k + '_r.webp', false).then(t => { PHOTO.tex[k + '_r'] = t; }));
+  }
+  await Promise.all(jobs);
+  PHOTO.ready = !!PHOTO.tex.brick_red;
+  return PHOTO;
+}
+export const WET = { value: 0 }; // 0 dry .. 1 soaked (rain), shared by all wet surfaces
+// Reflection env (Medium/High): a PMREM of the current sky, applied only to registered materials (wet ground,
+// car paint, glass) so the rest of the city keeps its tuned ambient. k = envMapIntensity scale per material.
+export const ENV = { tex: null, mats: new Set(), k: 1 };
+export function useEnv(m, k = 1) { m.userData.envK = k; if (!m.userData.envReg) { m.userData.envReg = true; ENV.mats.add(new WeakRef(m)); } if (ENV.tex) { m.envMap = ENV.tex; m.envMapIntensity = k * ENV.k; m.needsUpdate = true; } return m; }
+
+// o: { key, mode: 'facade'|'world', rep: [u,v] (facade: tiles per UV unit), strength, normalScale, wet }
+export function detailPatch(m, o) {
+  const meta = PHOTO.meta[o.key], tex = PHOTO.tex[o.key];
+  if (!meta || !tex) return m;
+  const nrm = PHOTO.normals ? PHOTO.tex[o.key + '_n'] : null, rough = PHOTO.normals ? PHOTO.tex[o.key + '_r'] : null;
+  const mean = new THREE.Vector3(...meta.mean.map(_lin));
+  const world = o.mode === 'world';
+  const rep = world ? new THREE.Vector2(1 / meta.metres, 1 / meta.metres) : new THREE.Vector2(o.rep[0] / meta.metres, o.rep[1] / meta.metres);
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.(sh, r);
+    Object.assign(sh.uniforms, { tDet: { value: tex }, tDetN: { value: nrm }, tDetR: { value: rough }, uDetRep: { value: rep }, uDetMean: { value: mean },
+      uDetK: { value: o.strength ?? 1 }, uDetNS: { value: o.normalScale ?? 1 }, uWet: WET });
+    if (world) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDetW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 dw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n dw = instanceMatrix * dw;\n#endif\n vDetW = (modelMatrix * dw).xyz; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform sampler2D tDet; uniform vec2 uDetRep; uniform vec3 uDetMean; uniform float uDetK, uDetNS, uWet;
+      ${nrm ? 'uniform sampler2D tDetN;' : ''} ${rough ? 'uniform sampler2D tDetR;' : ''} ${world ? 'varying vec3 vDetW;' : ''}
+      mat3 detTBN(vec3 eye, vec3 N, vec2 uv){ vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 s0 = dFdx(uv), s1 = dFdy(uv);
+        vec3 q1p = cross(q1, N), q0p = cross(N, q0); vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y;
+        float d = max(dot(T, T), dot(B, B)); float sc = d == 0.0 ? 0.0 : inversesqrt(d); return mat3(T * sc, B * sc, N); }
+      float detHash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      float detNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(detHash(i), detHash(i + vec2(1, 0)), f.x), mix(detHash(i + vec2(0, 1)), detHash(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 dUv = ${world ? 'vDetW.xz * uDetRep' : 'vMapUv * uDetRep'};
+        float wallM = 1.0;
+        ${!world ? `#ifdef USE_EMISSIVEMAP
+          vec4 wmS = texture2D(emissiveMap, vEmissiveMapUv); wallM = wmS.g * (1.0 - wmS.r);
+        #endif` : ''}
+        vec3 detC = texture2D(tDet, dUv, 1.2).rgb; // biased mip: soft, painted rather than photographic
+        ${world ? 'diffuseColor.rgb *= mix(vec3(1.0), detC, uDetK);' : 'diffuseColor.rgb *= mix(vec3(1.0), detC / uDetMean, wallM * uDetK);'}
+        float puddle = 0.0;
+        ${o.wet ? `puddle = smoothstep(0.42, 0.62, detNoise(vDetW.xz * 0.11) * 0.7 + detNoise(vDetW.xz * 0.5) * 0.3) * uWet;
+          diffuseColor.rgb *= 1.0 - 0.45 * uWet - 0.25 * puddle;` : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        ${rough ? 'roughnessFactor *= mix(0.75, 1.15, texture2D(tDetR, dUv).g);' : ''}
+        ${o.wet ? 'roughnessFactor = mix(roughnessFactor, 0.38, uWet * 0.8); roughnessFactor = mix(roughnessFactor, 0.04, puddle);' : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        ${nrm ? `{ vec3 dn = texture2D(tDetN, dUv).xyz * 2.0 - 1.0; dn.xy *= uDetNS * wallM * (1.0 - puddle);
+          normal = normalize(detTBN(-vViewPosition, normal, dUv) * dn); }` : ''}`);
+  };
+  const pk = m.customProgramCacheKey && m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+  m.customProgramCacheKey = () => 'det-' + o.mode + (nrm ? 'n' : '') + (rough ? 'r' : '') + (o.wet ? 'w' : '') + (pk ? pk() : '');
+  return m;
+}

@@ -22,7 +22,7 @@ export class NumbersBank extends Mission {
     g.cutscene.play([
       { cam: [L.aveX(2), 150, L.stZ(25)], look: [L.aveX(1), 0, L.stZ(18)], dur: 5.5, text: 'NEW YORK CITY', sub: 'JULY 1975 — "FEAR CITY"', style: 'title' },
       { cam: [this.spot.x + 26, 9, this.spot.z + 30], look: [this.spot.x, 3, this.spot.z], dur: 6, text: 'The city is broke. Cops are laid off by the thousand. On the West Side the numbers still pay out every afternoon.', style: 'type' },
-      { cam: [P.x + 6, 3, P.z + 6], look: [P.x, 1.5, P.z], dur: 5, text: 'Ptl. Danny Quiñones. Eleven months on the job.', speaker: 'NARRATION', style: 'type' },
+      { cam: [P.x + 6, 3, P.z + 6], look: [P.x, 1.5, P.z], dur: 5, text: 'Ptl. Danny Quiñones. Six months on the job.', speaker: 'NARRATION', style: 'type' },
       { cam: [P.x - 5, 2.2, P.z + 4], look: [P.x, 1.6, P.z], dur: 7, text: "Kid. Sonny Bats' numbers bank, back of the candy store on 10th and 49th. Downtown wants it raided at six. Sonny's been good to this precinct… Get there ahead of the team. Use your head.", speaker: 'SGT. MULCAHY (radio)', style: 'sub' },
     ], () => this.toSpot());
   }

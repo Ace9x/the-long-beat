@@ -201,6 +201,20 @@ export function buildModelCarMesh(entry, type, color, era, T = null) {
   const extras = addTypeExtras(g, type, era, D, box.max.y - 0.04, bodyMat, T, { model: true, lightbar: entry.lightbar ?? (red ? false : undefined), taxiSign: entry.taxiSign, red, blue });
   let pool = null;
   if (glowTex) { pool = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 11), mat('headlightPool')); pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.05, D.L / 2 + 5.5); g.add(pool); }
+  // lamps painted into the texture: add lens quads + glow sprites so head/tail/brake lights work at night
+  if (!root.getObjectByProperty('material', headMat)) {
+    const bb = new THREE.Box3().setFromObject(root), h = bb.max.y - bb.min.y, w = bb.max.x - bb.min.x;
+    const L = entry.lamps || {}, hy = bb.min.y + h * (L.headY ?? 0.36), ty = bb.min.y + h * (L.tailY ?? 0.4), hx = w * (L.headX ?? 0.33), tx = w * (L.tailX ?? 0.36);
+    const lens = new THREE.PlaneGeometry(0.26, 0.13);
+    for (const sx of [-1, 1]) {
+      const hm = new THREE.Mesh(lens, headMat); hm.position.set(sx * hx, hy, bb.max.z + 0.012); g.add(hm);
+      const tm = new THREE.Mesh(lens, tailMat); tm.position.set(sx * tx, ty, bb.min.z - 0.012); tm.rotation.y = Math.PI; g.add(tm);
+      if (glowTex) {
+        const hs = new THREE.Sprite(mat('carLampGlow', { color: 0xffe2a8 })); hs.position.set(sx * hx, hy, bb.max.z + 0.15); hs.scale.setScalar(1.1); hs.userData.lampGlow = 'head'; g.add(hs);
+        const ts = new THREE.Sprite(mat('carLampGlow', { color: 0xff2010 })); ts.position.set(sx * tx, ty, bb.min.z - 0.15); ts.scale.setScalar(0.7); ts.userData.lampGlow = 'tail'; g.add(ts);
+      }
+    }
+  }
   // LOD: the model itself stays up at distance; only dressing toggles (a manifest lod url can come later)
   const near = g.children.filter(o => o !== root && !wheels.includes(o));
   const lod = new THREE.Group();
@@ -319,6 +333,8 @@ export class Vehicle {
     this.mesh.rotation.z = clamp(lat, -0.06, 0.06);
     const braking = this.brake > 0 || (this.throttle < 0 && vf > 0.5);
     this.tailMat.color.setRGB(braking ? 2.2 : 0.35 + night * 0.6, 0.02, 0.02);
+    if (this.glows === undefined) { this.glows = []; this.mesh.traverse(o => { if (o.userData.lampGlow) this.glows.push(o); }); }
+    for (const gl of this.glows) gl.material.opacity = gl.userData.lampGlow === 'head' ? night * 0.9 * (this.health > 0 && this.driver ? 1 : 0) : (this.driver ? (braking ? 0.95 : night * 0.45) : 0);
     if (this.pool) { this.pool.material.opacity = night * 0.35 * (this.health > 0 ? 1 : 0); this.pool.visible = night > 0.05; }
     if (this.extras.red) {
       this.sirenT += dt;

@@ -1,0 +1,20 @@
+<!doctype html><html><body style="margin:0;background:#888"><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const names = new URLSearchParams(location.search).get('m').split(',');
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(1600, 600); document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x777777);
+sc.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2.5)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(2, 4, 5); sc.add(d);
+const cam = new THREE.PerspectiveCamera(30, 1600 / 600, 0.1, 100); 
+const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+const sp = 1.2, n = names.length; cam.position.set(0, 1.0, Math.max(5, n * 0.75)); cam.lookAt(0, 0.9, 0);
+const anims = await L.loadAsync('/public/models/people/men_anims.glb');
+let i = 0; const mixers = [];
+for (const nm of names) { const g = await L.loadAsync('/public/models/' + nm + '.glb'); const o = g.scene;
+  const b = new THREE.Box3().setFromObject(o); const k = 1.78 / (b.max.y - b.min.y); o.scale.setScalar(k);
+  o.position.x = (i - (n - 1) / 2) * sp; o.position.y = -b.min.y * k; if (window.ROT) o.rotation.y = window.ROT; sc.add(o); i++;
+  if (location.search.includes('anim') && !nm.includes('women')) { const mx = new THREE.AnimationMixer(o); mx.clipAction(THREE.AnimationClip.findByName(anims.animations, 'Walk')).play(); mx.update(0.3); mixers.push(mx); }
+}
+r.render(sc, cam); window.done = true;
+</script></body></html>

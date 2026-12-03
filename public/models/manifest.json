@@ -1,5 +1,482 @@
 {
-  "_doc": "Drop-in glTF/GLB models. Empty = procedural cars/people. Format documented in src/render/models.js and README (Models). Example: \"vehicles\": {\"sedan\": {\"1975\": {\"url\": \"models/cars/sedan75.glb\", \"yaw\": 0}}}, \"humans\": {\"civ\": [{\"url\": \"models/people/civ_a.glb\", \"clips\": {\"idle\": \"Idle\", \"walk\": \"Walk\", \"run\": \"Run\"}}]}",
-  "vehicles": {},
-  "humans": {}
+ "_doc": "Cars: Grab3D Cozy Retro Cars (CC0) via tools/build-cars.mjs. Characters: Quaternius Ultimate Modular Men/Women (CC0) via tools/build-people.mjs. Format: src/render/models.js.",
+ "vehicles": {
+  "sedan": {
+   "1975": {
+    "url": "models/cars/1970s-sedan.glb"
+   },
+   "1985": {
+    "url": "models/cars/1980s-sedan.glb"
+   },
+   "1995": {
+    "url": "models/cars/1990s-sedan.glb"
+   },
+   "*": {
+    "url": "models/cars/1980s-sedan.glb"
+   }
+  },
+  "coupe": {
+   "*": {
+    "url": "models/cars/1970s-coupe.glb"
+   },
+   "1995": {
+    "url": "models/cars/1990s-sedan.glb"
+   }
+  },
+  "taxi": {
+   "*": {
+    "url": "models/cars/1990s-taxi.glb",
+    "taxiSign": false
+   }
+  },
+  "police": {
+   "*": {
+    "url": "models/cars/1990s-police-car.glb",
+    "lightbar": false
+   }
+  },
+  "wagon": {
+   "1995": {
+    "url": "models/cars/1990s-station-wagon.glb"
+   },
+   "*": {
+    "url": "models/cars/1980s-station-wagon.glb"
+   }
+  },
+  "compact": {
+   "1975": {
+    "url": "models/cars/1970s-hatchback.glb"
+   },
+   "1985": {
+    "url": "models/cars/1980s-hatchback.glb"
+   },
+   "1995": {
+    "url": "models/cars/1990s-compact-car.glb"
+   },
+   "*": {
+    "url": "models/cars/1980s-hatchback.glb"
+   }
+  },
+  "van": {
+   "1995": {
+    "url": "models/cars/1990s-minivan.glb"
+   },
+   "*": {
+    "url": "models/cars/1980s-van.glb"
+   }
+  }
+ },
+ "humans": {
+  "civ": [
+   {
+    "url": "models/people/men_Casual_2.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "tint": {
+     "LightBrown": "top",
+     "LightBlue": "bottom"
+    }
+   },
+   {
+    "url": "models/people/men_Casual_Hoodie.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "tint": {
+     "Purple": "top",
+     "LightBlue": "bottom"
+    }
+   },
+   {
+    "url": "models/people/men_Suit.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6
+   },
+   {
+    "url": "models/people/men_Worker.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6
+   },
+   {
+    "url": "models/people/men_Farmer.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "tint": {
+     "LightBlue": "bottom"
+    }
+   },
+   {
+    "url": "models/people/men_Beach.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "tint": {
+     "Red_Dark": "bottom"
+    }
+   },
+   {
+    "url": "models/people/men_Punk.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6
+   },
+   {
+    "url": "models/people/women_Casual.glb",
+    "anims": "models/people/women_anims.glb",
+    "height": 1.68,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "female": true,
+    "tint": {
+     "White": "top",
+     "Orange": "bottom"
+    }
+   },
+   {
+    "url": "models/people/women_Formal.glb",
+    "anims": "models/people/women_anims.glb",
+    "height": 1.68,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "female": true,
+    "tint": {
+     "LimeGreen": "top"
+    }
+   },
+   {
+    "url": "models/people/women_Suit.glb",
+    "anims": "models/people/women_anims.glb",
+    "height": 1.68,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "female": true
+   },
+   {
+    "url": "models/people/women_Worker.glb",
+    "anims": "models/people/women_anims.glb",
+    "height": 1.68,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "female": true
+   },
+   {
+    "url": "models/people/women_Punk.glb",
+    "anims": "models/people/women_anims.glb",
+    "height": 1.68,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "female": true
+   }
+  ],
+  "perp": [
+   {
+    "url": "models/people/men_Punk.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "tint": {
+     "LightBlue": "bottom"
+    }
+   },
+   {
+    "url": "models/people/men_Casual_Hoodie.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "tint": {
+     "Purple": "top",
+     "LightBlue": "bottom"
+    }
+   },
+   {
+    "url": "models/people/men_Casual_2.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "tint": {
+     "LightBrown": "top",
+     "LightBlue": "bottom"
+    }
+   },
+   {
+    "url": "models/people/women_Punk.glb",
+    "anims": "models/people/women_anims.glb",
+    "height": 1.68,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "female": true
+   }
+  ],
+  "cop": [
+   {
+    "url": "models/people/men_Cop.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.82,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "hat": "cop"
+   }
+  ],
+  "player": [
+   {
+    "url": "models/people/men_Suit.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.8,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "eraNot": 1975
+   },
+   {
+    "url": "models/people/men_Danny75.glb",
+    "anims": "models/people/men_anims.glb",
+    "height": 1.8,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "aim": "Idle_Gun_Pointing",
+     "dead": "Death",
+     "down": "Death",
+     "punch": "Punch_Right",
+     "fight": "Idle_Gun",
+     "phone": "Interact",
+     "tackle": "Run"
+    },
+    "walkSpeed": 1.45,
+    "runSpeed": 4.6,
+    "hat": "cop",
+    "era": 1975
+   }
+  ]
+ }
 }

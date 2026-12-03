@@ -73,9 +73,10 @@ await run('fallback-missing-files', '?models=broken', () => {
   const g = __game, D = __dbg; D.start(false); ff(2);
   return { pass: g.models.errors.length === 2 && g.models.loaded === 0 && !g.traffic.cars.some(c => c.model) && !g.peds.some(p => p.human.mixer), errors: g.models.errors.length };
 });
-await run('default-procedural', '', () => {
+await run('default-models', '', () => { // the shipped manifest: every car and person is a model (no box cars / stick people)
   const g = __game, D = __dbg; D.start(false); ff(2);
-  return { pass: g.models.loaded === 0 && !g.traffic.cars.some(c => c.model) && !g.peds.some(p => p.human.mixer), cars: g.traffic.cars.length };
+  const boxCars = g.traffic.cars.filter(c => !c.model && c.type !== 'train').length, stick = g.peds.filter(p => !p.human.mixer).length;
+  return { pass: g.models.loaded > 0 && g.models.errors.length === 0 && boxCars === 0 && stick === 0 && !!g.player.human.mixer, cars: g.traffic.cars.length, boxCars, stick };
 });
 console.log('--- errors ---\n' + errs.filter(e => !/missing\.glb|404|Failed to load resource/.test(e)).join('\n'));
 await browser.close(); process.exit(fails || errs.filter(e => !/missing\.glb|404|Failed to load resource/.test(e)).length ? 1 : 0);
