@@ -1,0 +1,1 @@
+{ "_doc": "fixture: points at a missing file to prove the procedural fallback", "vehicles": { "sedan": { "*": { "url": "models/test/missing.glb" } } }, "humans": { "civ": [ { "url": "models/test/missing.glb" } ] } }

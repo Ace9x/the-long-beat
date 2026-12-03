@@ -1,0 +1,92 @@
+{
+ "brick_red": {
+  "src": "polyhaven.com/a/red_brick_03",
+  "metres": 1,
+  "mean": [
+   0.4182,
+   0.3276,
+   0.2967
+  ]
+ },
+ "brick_red2": {
+  "src": "polyhaven.com/a/red_bricks_04",
+  "metres": 2.5,
+  "mean": [
+   0.3801,
+   0.231,
+   0.1141
+  ]
+ },
+ "brick_dark": {
+  "src": "polyhaven.com/a/dark_brick_wall",
+  "metres": 1.05,
+  "mean": [
+   0.326,
+   0.2771,
+   0.2234
+  ]
+ },
+ "brick_tan": {
+  "src": "polyhaven.com/a/yellow_bricks",
+  "metres": 2,
+  "mean": [
+   0.6024,
+   0.5519,
+   0.4309
+  ]
+ },
+ "brick_paint": {
+  "src": "polyhaven.com/a/painted_worn_brick",
+  "metres": 1.8,
+  "mean": [
+   0.6692,
+   0.6158,
+   0.4702
+  ]
+ },
+ "ashlar": {
+  "src": "polyhaven.com/a/large_sandstone_blocks_01",
+  "metres": 3,
+  "mean": [
+   0.5749,
+   0.5218,
+   0.4102
+  ]
+ },
+ "limestone": {
+  "src": "polyhaven.com/a/concrete_wall_008",
+  "metres": 2.7,
+  "mean": [
+   0.553,
+   0.5234,
+   0.4391
+  ]
+ },
+ "asphalt": {
+  "src": "polyhaven.com/a/asphalt_02",
+  "metres": 3,
+  "mean": [
+   0.3555,
+   0.3515,
+   0.3331
+  ]
+ },
+ "pavement": {
+  "src": "polyhaven.com/a/concrete_pavement",
+  "metres": 1.8,
+  "mean": [
+   0.5,
+   0.4565,
+   0.4018
+  ]
+ },
+ "roof": {
+  "src": "polyhaven.com/a/concrete_floor_02",
+  "metres": 2,
+  "mean": [
+   0.4706,
+   0.4323,
+   0.3577
+  ]
+ }
+}
