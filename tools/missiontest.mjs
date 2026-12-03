@@ -7,7 +7,7 @@ async function run(name, fn) {
   if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   const page = await browser.newPage({ viewport: { width: 400, height: 240 } });
   page.on('pageerror', e => errs.push(name + ': ' + e.message + ' ' + e.stack));
-  await page.goto(base); await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
+  await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(base)); await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
   await page.evaluate(() => { __game.manual = true; __game.render = () => {}; window.ff = (s, each) => { for (let k = 0; k < s * 30; k++) { each?.(); __game.step(1 / 30); __game.input.endFrame(); } };
     window.press = (k) => { __game.input.pressed.add(k); ff(0.05); };
     window.approach = () => { const g = __game; g.mission.start('numbers'); const m = g.mission.cur; __dbg.skipCut(); ff(0.5); const s = m.spot; g.teleport(s.x - 1, s.z - 9); ff(0.5);

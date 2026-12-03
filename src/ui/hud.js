@@ -74,7 +74,7 @@ export class HUD {
       if (pol.searching) ev.firstChild.style.width = Math.max(0, 100 - pol.evadeT / EVADE_T[Math.floor(lvl)] * 100) + '%';
       $('bolo').textContent = lvl >= 1 || pol.cold ? `BOLO: ${pol.descText()}  ·  match ${(pol.matchScore() * 100) | 0}%` : '';
       $('clock').textContent = `${g.dateString()}  ·  ${g.sky.clockString()}`;
-      document.querySelector('#loc .sub').textContent = `${g.dateString()}  ·  ${g.sky.clockString()}`;
+      document.querySelector('#loc .sub').textContent = L.MAP ? `Calloway Flats · East New York, Brooklyn ${g.era}  ·  ${g.sky.clockString()}` : `${g.dateString()}  ·  ${g.sky.clockString()}`;
       $('hpst').firstChild.style.width = (P.car ? Math.max(0, P.car.health / (P.car.maxHealth || 100) * 100) : (P.stamina ?? 100)) + '%';
       $('money').textContent = '$' + g.money.toLocaleString();
       $('hp').firstChild.style.width = P.health + '%';
@@ -103,6 +103,16 @@ export class HUD {
     c.save(); c.fillStyle = '#16181c'; c.fillRect(0, 0, W, W);
     c.translate(W / 2, W / 2); c.rotate(yaw - Math.PI); c.scale(S, S); c.translate(-P.pos.x, -P.pos.z);
     const R = W / S * 0.75;
+    if (L.MAP) { // real streets (OpenStreetMap)
+      const M = L.MAP, B = M.bounds; c.fillStyle = '#1b1d21'; c.fillRect(P.pos.x - R, P.pos.z - R, 2 * R, 2 * R);
+      c.drawImage(M.miniMap(), B.x0, B.z0, B.x1 - B.x0, B.z1 - B.z0);
+      c.font = `500 ${(11 / S).toFixed(2)}px Oswald`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3 / S; c.strokeStyle = 'rgba(10,10,12,.85)'; c.fillStyle = '#e9e3d2';
+      for (const l of M.labels) {
+        if (Math.abs(l.x - P.pos.x) > R || Math.abs(l.z - P.pos.z) > R) continue;
+        let a = l.a; const sa = a + yaw - Math.PI; if (Math.cos(sa) < 0) a += Math.PI;
+        c.save(); c.translate(l.x, l.z); c.rotate(a); c.strokeText(l.t, 0, 0); c.fillText(l.t, 0, 0); c.restore();
+      }
+    } else {
     // blocks
     const bx0 = Math.max(0, Math.floor((P.pos.x - R) / L.PX)), bx1 = Math.min(L.NBX - 1, Math.floor((P.pos.x + R) / L.PX));
     const bz0 = Math.max(0, Math.floor((P.pos.z - R) / L.PZ)), bz1 = Math.min(L.NBZ - 1, Math.floor((P.pos.z + R) / L.PZ));
@@ -115,6 +125,7 @@ export class HUD {
     }
     // El line
     c.strokeStyle = '#7a6a50'; c.lineWidth = 3; c.setLineDash([6, 4]); c.beginPath(); c.moveTo(L.aveX(L.EL_AVE), 0); c.lineTo(L.aveX(L.EL_AVE), L.stZ(L.NBZ)); c.stroke(); c.setLineDash([]);
+    }
     // search circle
     if (pol.level >= 2 && pol.lastSeen) {
       const t = performance.now() / 300;

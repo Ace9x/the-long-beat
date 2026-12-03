@@ -1,5 +1,5 @@
 {
- "_doc": "Cars: Grab3D Cozy Retro Cars (CC0) via tools/build-cars.mjs. Characters: Quaternius Ultimate Modular Men/Women (CC0) via tools/build-people.mjs. Format: src/render/models.js.",
+ "_doc": "Cars: Grab3D Cozy Retro Cars (CC0) via tools/build-cars.mjs. Characters: Quaternius Ultimate Modular Men/Women (CC0) via tools/build-people.mjs. Format: src/render/models.js. Medium/High characters: MakeHuman (CC0) bodies via Dramatis + Quaternius UAL1 (CC0) clips, tools/build-cast.mjs.",
  "vehicles": {
   "sedan": {
    "1975": {
@@ -16,11 +16,11 @@
    }
   },
   "coupe": {
-   "*": {
-    "url": "models/cars/1970s-coupe.glb"
-   },
    "1995": {
     "url": "models/cars/1990s-sedan.glb"
+   },
+   "*": {
+    "url": "models/cars/1970s-coupe.glb"
    }
   },
   "taxi": {
@@ -476,6 +476,373 @@
     "runSpeed": 4.6,
     "hat": "cop",
     "era": 1975
+   }
+  ]
+ },
+ "humansHi": {
+  "civ": [
+   {
+    "url": "models/cast/f_casual1.glb",
+    "height": 1.66,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "female": true,
+    "tint": {
+     "garment_female_casualsuit01": "top"
+    },
+    "smooth": false
+   },
+   {
+    "url": "models/cast/f_casual2.glb",
+    "height": 1.66,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "female": true,
+    "tint": {
+     "garment_female_casualsuit02": "top"
+    },
+    "smooth": false
+   },
+   {
+    "url": "models/cast/f_elegant.glb",
+    "height": 1.66,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "female": true,
+    "smooth": false
+   },
+   {
+    "url": "models/cast/f_suit.glb",
+    "height": 1.66,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "female": true,
+    "smooth": false
+   },
+   {
+    "url": "models/cast/f_sweater.glb",
+    "height": 1.66,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "female": true,
+    "tint": {
+     "garment_toigo_fisherman_sweater": "top"
+    },
+    "smooth": false
+   },
+   {
+    "url": "models/cast/m_casual1.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "tint": {
+     "garment_male_casualsuit01": "top"
+    },
+    "smooth": false
+   },
+   {
+    "url": "models/cast/m_casual3.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "tint": {
+     "garment_male_casualsuit03": "top"
+    },
+    "smooth": false
+   },
+   {
+    "url": "models/cast/m_casual4.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "tint": {
+     "garment_male_casualsuit04": "top"
+    },
+    "smooth": false
+   },
+   {
+    "url": "models/cast/m_casual5.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "tint": {
+     "garment_male_casualsuit05": "top"
+    },
+    "smooth": false
+   },
+   {
+    "url": "models/cast/m_casual6.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "tint": {
+     "garment_male_casualsuit06": "top"
+    },
+    "smooth": false
+   },
+   {
+    "url": "models/cast/m_dbl.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "smooth": false
+   },
+   {
+    "url": "models/cast/m_polo.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "tint": {
+     "garment_cortu_cargo_pants": "top"
+    },
+    "smooth": false
+   },
+   {
+    "url": "models/cast/m_sweater.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "tint": {
+     "garment_fedora_cocked": "top"
+    },
+    "smooth": false
+   }
+  ],
+  "cop": [
+   {
+    "url": "models/cast/cop_a.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "smooth": false,
+    "hat": "cop"
+   }
+  ],
+  "player": [
+   {
+    "url": "models/cast/danny75.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "smooth": false,
+    "era": 1975,
+    "hat": "cop"
+   },
+   {
+    "url": "models/cast/danny85.glb",
+    "height": 1.79,
+    "clips": {
+     "idle": "Idle_Loop",
+     "walk": "Walk_Loop",
+     "run": "Jog_Fwd_Loop",
+     "aim": "Pistol_Aim_Neutral",
+     "fight": "Pistol_Idle_Loop",
+     "dead": "Death01",
+     "down": "Death01",
+     "punch": "Punch_Cross",
+     "phone": "Interact",
+     "tackle": "Sprint_Loop",
+     "stagger": "Hit_Chest"
+    },
+    "walkSpeed": 1.35,
+    "runSpeed": 3.6,
+    "smooth": false,
+    "eraNot": 1975
    }
   ]
  }

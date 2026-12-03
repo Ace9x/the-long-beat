@@ -14,6 +14,10 @@ export const PZ = BD + SWD; // 46
 export const MARGIN = 26; // land beyond outer roads (promenade) before water
 export const CURB_H = 0.16;
 
+// Real-map mode (src/world/osmworld.js): when set, spatial queries come from the OpenStreetMap world instead of the grid.
+export let MAP = null;
+export function setMap(m) { MAP = m; }
+
 export const aveX = (i) => i * PX;
 export const stZ = (j) => j * PZ;
 export const CITY_MIN_X = -AW / 2 - MARGIN, CITY_MAX_X = aveX(NBX) + AW / 2 + MARGIN;
@@ -51,6 +55,7 @@ export const DISTRICTS = {
   deuce: { label: 'THE DEUCE', base: 74 }, kitchen: { label: "HELL'S KITCHEN", base: 62 }, docks: { label: 'WEST SIDE PIERS', base: 58 },
   garment: { label: 'GARMENT DISTRICT', base: 44 }, midtown: { label: 'MIDTOWN', base: 40 }, prewar: { label: 'MIDTOWN WEST', base: 48 },
   eastside: { label: 'EAST SIDE', base: 34 }, park: { label: 'THE PARK', base: 55 },
+  eny: { label: 'CALLOWAY FLATS', base: 66 }, // East New York (real map); in-fiction nickname
 };
 // District for building style
 export function district(bx, bz) {
@@ -74,6 +79,7 @@ export function blockRect(bx, bz) {
 
 // Is (x,z) inside a solid building footprint?
 export function isSolid(x, z) {
+  if (MAP) return MAP.isSolid(x, z);
   const bx = Math.floor(x / PX), bz = Math.floor(z / PZ);
   if (bx < 0 || bz < 0 || bx >= NBX || bz >= NBZ) return false;
   const lx = x - aveX(bx), lz = z - stZ(bz);
@@ -83,10 +89,12 @@ export function isSolid(x, z) {
   return !isParkBlock(bx, bz);
 }
 export function isWater(x, z) {
+  if (MAP) return MAP.isWater(x, z);
   return x < CITY_MIN_X || x > CITY_MAX_X || z < CITY_MIN_Z || z > CITY_MAX_Z;
 }
 // If the point is in a building, return the AABB of that footprint.
 export function solidRectAt(x, z) {
+  if (MAP) return MAP.solidRectAt(x, z);
   const bx = Math.floor(x / PX), bz = Math.floor(z / PZ);
   return {
     x0: aveX(bx) + AW / 2 + SIDE, x1: aveX(bx + 1) - AW / 2 - SIDE,
@@ -95,6 +103,7 @@ export function solidRectAt(x, z) {
 }
 // 'road' | 'sidewalk' | 'building' | 'park' | 'water' | 'promenade'
 export function surfaceAt(x, z) {
+  if (MAP) return MAP.surfaceAt(x, z);
   if (isWater(x, z)) return 'water';
   const bx = Math.floor(x / PX), bz = Math.floor(z / PZ);
   const lx = x - aveX(bx), lz = z - stZ(bz);
@@ -123,6 +132,7 @@ export function hasLOS(ax, az, bx, bz, step = 1.5) {
 // Push a circle out of building footprints / water. Returns {x,z,hit,nx,nz}
 const _res = { x: 0, z: 0, hit: false, nx: 0, nz: 0 };
 export function resolveCircle(x, z, r) {
+  if (MAP) return MAP.resolveCircle(x, z, r);
   _res.hit = false; _res.nx = 0; _res.nz = 0;
   for (let iter = 0; iter < 2; iter++) {
     const bx = Math.floor(x / PX), bz = Math.floor(z / PZ);
@@ -185,6 +195,7 @@ export function nearestIntersection(x, z) {
   return { i, j };
 }
 export function locationName(x, z) {
+  if (MAP) return MAP.locationName(x, z);
   const { i, j } = nearestIntersection(x, z);
   return `${AVE_NAMES[i]} & ${streetName(j, x)}`;
 }

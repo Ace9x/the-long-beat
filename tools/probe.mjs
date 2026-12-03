@@ -3,7 +3,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', e => console.log('pageerror', e.message, e.stack));
 page.on('console', m => { if (m.type() === 'error') console.log('err', m.text()); });
-await page.goto('http://localhost:4185/');
+await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')('http://localhost:4185/'));
 await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
 const r = await page.evaluate(process.argv[2]);
 console.log(JSON.stringify(r, null, 0));

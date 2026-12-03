@@ -22,7 +22,8 @@ import { G, patchCityLight } from './citylight.js';
 import { StylizedMaterials } from './materials.js';
 import { setLook } from './registry.js';
 import { ENV, WET } from './photo.js';
-import { Rain } from './rain.js';
+import { Rain, Snow } from './rain.js';
+import { PlanarReflection, REFL } from './reflect.js';
 
 export class StylizedLook {
   constructor(game) {
@@ -50,18 +51,22 @@ export class StylizedLook {
   update(dt, timeScale, focus, era) {
     this.sky.update(dt, timeScale, focus, era); G.uTime.value += dt; this.materials.update(this.sky.night);
     const s = this.g.settings;
-    // wet streets: rain 'on' soaks, 'auto' = damp at night (the city's been rained on), 'off' dry
-    // 'auto': a drizzle after dark on Medium/High (True Crime-style wet nights), streets damp at night on Low
-    const raining = s.rain === 'on' ? 1 : s.rain === 'off' ? 0 : (s.quality !== 'low' ? Math.max(0, this.sky.night - 0.5) * 1.2 : 0);
-    const wetWant = s.rain === 'off' ? 0 : Math.max(raining, this.sky.night * 0.7);
-    WET.value += (wetWant - WET.value) * Math.min(1, dt * 0.5 + (this.wetInit ? 0 : 1)); this.wetInit = true;
-    if (raining > 0 && !this.rain) this.rain = new Rain(this.g.scene, s.quality === 'high' ? 4000 : s.quality === 'medium' ? 2500 : 1200);
-    this.rain?.update(dt, this.g.camera, raining, this.sky.night, G.uLampColor.value);
-    if (s.quality !== 'low') this.updateEnv();
+    // weather comes from the environment (world/environment.js): rain/snow amount, wet streets, snow cover, foliage
+    const E = this.env, raining = E ? E.cur.rain : 0, snowing = E ? E.cur.snow : 0;
+    WET.value = E ? E.wet : 0;
+    G.uSnow.value = E ? E.snowCover : 0;
+    if (E) { G.uLeaf.value.copy(E.leaf); G.uLeafAmt.value = E.leafAmt; G.uGrass.value.copy(E.grass); G.uGrassAmt.value = E.grassAmt; }
+    const n = s.quality === 'high' ? 4000 : s.quality === 'medium' ? 2500 : 1200;
+    if (raining > 0.02 && !this.rain) this.rain = new Rain(this.g.scene, n);
+    this.rain?.update(dt, this.g.camera, raining, this.sky.night, G.uLampColor.value, E ? E.cur.wind : 0);
+    if (snowing > 0.02 && !this.snow) this.snow = new Snow(this.g.scene, Math.round(n * 0.7));
+    this.snow?.update(dt, this.g.camera, snowing, this.sky.night, E ? E.cur.wind : 0);
+    this.updateEnv(s.quality === 'low' ? 0.6 : 0.2); // Low: the same cube-map probe, refreshed less often (cheap fake wet sheen)
   }
   // reflection probe: PMREM of a tiny sky scene, rebuilt when the hour moves a little
-  updateEnv() {
-    const h = this.sky.hour; if (this.envHour != null && Math.abs(h - this.envHour) < 0.2) return;
+  updateEnv(step = 0.2) {
+    const h = this.sky.hour; if (this.envHour != null && Math.abs(h - this.envHour) < step && Math.abs((this.envWeather ?? 0) - (this.env?.cur.cloud ?? 0)) < 0.15) return;
+    this.envWeather = this.env?.cur.cloud ?? 0;
     this.envHour = h;
     if (!this.envScene) {
       this.pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -91,7 +96,13 @@ export class StylizedLook {
     for (const ref of ENV.mats) { const m = ref.deref(); if (!m) { ENV.mats.delete(ref); continue; } const first = !m.envMap; m.envMap = ENV.tex; m.envMapIntensity = (m.userData.envK ?? 1) * ENV.k; if (first) m.needsUpdate = true; }
     old?.dispose();
   }
-  render(dt) { window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.08; this.post.render(dt, this.sky.night); }
+  render(dt) {
+    window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.08;
+    const q = this.g.settings.quality, wet = WET.value;
+    if (q !== 'low' && this.g.settings.reflections !== false) { this.refl ||= new PlanarReflection(this.renderer); this.refl.render(this.g.scene, this.g.camera, wet, q === 'high' ? 1 : 2); }
+    else REFL.on.value = 0;
+    this.post.render(dt, this.sky.night);
+  }
 }
 
 export const LOOKS = { stylized: StylizedLook };

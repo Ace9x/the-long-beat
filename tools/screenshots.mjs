@@ -9,7 +9,7 @@ async function open() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); else if (m.text().startsWith('[dbg]')) console.log(m.text()); });
   page.on('pageerror', e => errs.push('pageerror: ' + e.message + '\n' + e.stack));
-  await page.goto(base);
+  await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(base));
   await page.waitForFunction(() => window.__dbg && window.__game.frames > 1, null, { timeout: 180000 });
   return page;
 }

@@ -114,6 +114,7 @@ export function faceTo(p, x, z, dt) { p.h = dampAngle(p.h, Math.atan2(x - p.x, z
 
 export function rejoinRoutine(p) {
   if (p.phone) { p.phone.busy = null; p.phone = null; }
+  if (L.MAP) { p.nav = L.MAP.navNear(p.x, p.z); p.setState(p.role === 'cop' ? 'beat' : 'walk'); return; }
   const bx = clamp(Math.floor(p.x / L.PX), 0, L.NBX - 1), bz = clamp(Math.floor(p.z / L.PZ), 0, L.NBZ - 1);
   const r = L.blockRect(bx, bz);
   const x0 = r.x0 + 2, x1 = r.x1 - 2, z0 = r.z0 + 2, z1 = r.z1 - 2, W = x1 - x0, H = z1 - z0;

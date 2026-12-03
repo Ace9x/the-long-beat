@@ -8,7 +8,7 @@ async function shot(file, q, fn) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', e => errs.push(file + ': ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errs.push(file + ': ' + m.text()); });
-  await page.goto(base + q); await page.waitForFunction(() => window.__dbg && __game.frames > 2, null, { timeout: 180000 });
+  await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(base + q)); await page.waitForFunction(() => window.__dbg && __game.frames > 2, null, { timeout: 180000 });
   await page.evaluate(() => { __game.manual = true; window.ff = (s, each) => { for (let k = 0; k < s * 30; k++) { each?.(); __game.step(1 / 30); __game.input.endFrame(); } }; });
   const info = await page.evaluate(fn);
   await page.evaluate(() => { for (let k = 0; k < 4; k++) { __game.step(1 / 60); __game.render(1 / 60); } });

@@ -1,6 +1,6 @@
 // Graphics and gameplay defaults. Kept in its own module so the pause menu can
 // import presets without a circular import through game.js.
-export const DEFAULTS = { quality: 'high', rain: 'auto', ao: true, shadowRes: 2048, postFX: true, bloom: true, grain: true, shadows: true, renderScale: 1, drawDist: 520, traffic: 1, peds: 1, timeScale: 60, fov: 62, mouseSens: 1, invertY: false, volume: 0.8, era: 1985, miniZoom: 1.35 };
+export const DEFAULTS = { quality: 'high', rain: 'auto', tod: 'auto', weather: 'auto', season: 'auto', ao: true, shadowRes: 2048, postFX: true, bloom: true, grain: true, shadows: true, renderScale: 1, drawDist: 520, traffic: 1, peds: 1, timeScale: 60, fov: 62, mouseSens: 1, invertY: false, volume: 0.8, era: 1985, miniZoom: 1.35 };
 // Lean presets for integrated GPUs / 4 GB machines (Intel UHD 610 class). Graphics-only keys; the rest stay at DEFAULTS.
 export const QUALITY_PRESETS = {
   low:    { quality: 'low', ao: false, shadowRes: 1024, postFX: false, bloom: false, grain: false, shadows: false, renderScale: 0.65, drawDist: 280, traffic: 0.55, peds: 0.5 },

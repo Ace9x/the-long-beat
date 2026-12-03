@@ -24,16 +24,16 @@ void main(){
 
 // keyframes: hour -> [skyTop, horizon, glow, sunColor, sunInt, hemiSky, hemiGround, hemiInt, fog]
 const KEYS = [
-  [0, '#05060d', '#1b1a24', '#3a2414', '#9fb4ff', 0.12, '#26304e', '#30241a', 0.4, '#151519'],
-  [4.5, '#070912', '#1d1c26', '#3a2516', '#9fb4ff', 0.12, '#26304e', '#30241a', 0.4, '#161619'],
+  [0, '#05060d', '#1b1a24', '#3a2414', '#9fb4ff', 0.12, '#22305a', '#1c1712', 0.42, '#121722'],
+  [4.5, '#070912', '#1d1c26', '#3a2516', '#9fb4ff', 0.12, '#22305a', '#1c1712', 0.42, '#121722'],
   [5.8, '#2b3550', '#b0705a', '#ff9a50', '#ff9a60', 0.9, '#5c6a8a', '#4a3a2c', 0.7, '#6e5a52'],
   [7.5, '#4a77b0', '#c8b49a', '#ffd9a0', '#ffe3c0', 2.4, '#9db3d6', '#6b5a45', 0.9, '#a39d90'],
   [12, '#4a78b4', '#d6c8a8', '#e8c890', '#ffe8c8', 2.8, '#a8bcd8', '#7a6248', 0.95, '#c2b496'],
   [16.5, '#4a6ea0', '#e0b480', '#ffc070', '#ffd2a0', 2.6, '#a0acc4', '#7a5c40', 0.9, '#c4a47c'],
   [18.6, '#3b4a78', '#e08850', '#ff8030', '#ff9040', 1.4, '#7a7aa0', '#5a4030', 0.8, '#8a6450'],
   [19.6, '#151b38', '#6a3a40', '#c05a30', '#ff7040', 0.35, '#3b4266', '#4a3020', 0.6, '#3a2a2c'],
-  [20.6, '#070912', '#1f1d26', '#4a2a16', '#9fb4ff', 0.12, '#26304e', '#30241a', 0.4, '#18171b'],
-  [24, '#05060d', '#1b1a24', '#3a2414', '#9fb4ff', 0.12, '#26304e', '#30241a', 0.4, '#151519'],
+  [20.6, '#070912', '#1f1d26', '#4a2a16', '#9fb4ff', 0.12, '#22305a', '#1c1712', 0.42, '#131822'],
+  [24, '#05060d', '#1b1a24', '#3a2414', '#9fb4ff', 0.12, '#22305a', '#1c1712', 0.42, '#121722'],
 ];
 const ck = (s) => new THREE.Color(s);
 const KC = KEYS.map(k => [k[0], ck(k[1]), ck(k[2]), ck(k[3]), ck(k[4]), k[5], ck(k[6]), ck(k[7]), k[8], ck(k[9])]);
@@ -77,8 +77,13 @@ export class Sky {
     U.uTop.value.copy(a[1]).lerp(b[1], t);
     U.uHorizon.value.copy(a[2]).lerp(b[2], t);
     U.uGlow.value.copy(a[3]).lerp(b[3], t).multiplyScalar(0.6);
+    // weather / season (world/environment.js): clouds grey the sky and eat the sun, fog thickens, lightning flashes
+    const E = this.env, cloud = E ? E.cur.cloud : 0, flash = E ? E.flash : 0;
+    if (cloud > 0.01) { const grey = U.uHorizon.value.clone().lerp(U.uTop.value, 0.5); const lum = grey.r * 0.3 + grey.g * 0.59 + grey.b * 0.11; grey.setRGB(lum, lum * 1.02, lum * 1.08).multiplyScalar(0.85);
+      U.uTop.value.lerp(grey, cloud * 0.75); U.uHorizon.value.lerp(grey, cloud * 0.6); U.uGlow.value.multiplyScalar(1 - cloud * 0.7); }
+    if (flash > 0) { U.uTop.value.addScalar(flash * 0.5); U.uHorizon.value.addScalar(flash * 0.35); }
     const sunCol = a[4].clone().lerp(b[4], t);
-    const sunInt = lerp(a[5], b[5], t);
+    const sunInt = lerp(a[5], b[5], t) * (E ? E.cur.sun * E.S.sun : 1);
     // sun path: rises east (+x), sets west (-x), slight southern tilt (+z)
     const day = (h - 6) / 12 * Math.PI;
     const isDay = h > 5.5 && h < 19.8;
@@ -92,8 +97,9 @@ export class Sky {
     this.sun.target.position.copy(focus);
     this.hemi.color.copy(a[6]).lerp(b[6], t);
     this.hemi.groundColor.copy(a[7]).lerp(b[7], t);
-    this.hemi.intensity = lerp(a[8], b[8], t);
+    this.hemi.intensity = lerp(a[8], b[8], t) * (1 + cloud * 0.15) + flash * 2.5;
     const fog = a[9].clone().lerp(b[9], t);
+    if (E) { const fl = fog.r * 0.3 + fog.g * 0.59 + fog.b * 0.11; fog.lerp(new THREE.Color(fl, fl * 1.03, fl * 1.08), cloud * 0.6); if (E.S.haze && !this.night) fog.lerp(new THREE.Color('#d8c49a'), 0.2); if (E.snowCover > 0.3) fog.lerp(new THREE.Color('#c8ccd4'), 0.25 * (1 - this.night)); }
     if (era === 1975) fog.lerp(new THREE.Color('#8a7050'), 0.15);
     this.scene.fog.color.copy(fog);
     // night factor drives street lamps / windows
@@ -101,7 +107,7 @@ export class Sky {
     this.night = clamp(n, 0, 1);
     G.uNight.value = this.night;
     U.uNight.value = this.night;
-    this.scene.fog.density = (0.0034 + this.night * 0.0016) * this.fogScale;
+    this.scene.fog.density = (0.0034 + this.night * 0.0016 + (E ? E.cur.fog * 0.0045 + E.S.fogAdd + E.cur.rain * 0.0012 : 0)) * this.fogScale;
     this.sunDir = dir;
   }
   clockString() {

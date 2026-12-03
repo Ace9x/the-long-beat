@@ -5,6 +5,7 @@ import { models } from '../render/models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { resolveCircle } from '../world/layout.js';
 import { clamp, angleWrap, pick } from '../core/util.js';
+export const ROAD = { grip: 1 }; // surface grip multiplier set each frame by the weather (world/environment.js)
 
 export const CAR_TYPES = {
   sedan: { L: 5.3, W: 1.98, cab: [1.1, 0.35, -0.95, -1.45], roof: 1.42, mass: 1600, accel: 9, top: 44, grip: 8.5 },
@@ -277,7 +278,7 @@ export class Vehicle {
     if (this.handbrake) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
     // lateral grip
     const spin = this.spinT > 0; if (spin) { this.spinT -= dt; vf -= vf * 0.9 * dt; } // PIT: rear breaks loose, car scrubs speed
-    const grip = spin ? 0.9 : this.handbrake ? 1.2 : D.grip * (Math.abs(vs) > 6 ? 0.55 : 1);
+    const grip = (spin ? 0.9 : this.handbrake ? 1.2 : D.grip * (Math.abs(vs) > 6 ? 0.55 : 1)) * ROAD.grip; // wet / snowy streets slide
     vs *= Math.exp(-grip * dt);
     this.vx = fx * vf + rx * vs; this.vz = fz * vf + rz * vs;
     // steering → yaw rate (bicycle model, speed-limited steering)

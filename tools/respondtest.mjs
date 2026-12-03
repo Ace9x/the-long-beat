@@ -5,7 +5,7 @@ const N = +(process.argv[2] || 10), base = process.argv[3] || 'http://localhost:
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 400, height: 240 } });
 page.on('pageerror', e => console.log('pageerror', e.message));
-await page.goto(base);
+await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(base));
 await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
 const res = await page.evaluate((N) => {
   const g = __game, D = __dbg, L = D.L; g.manual = true; g.render = () => {};

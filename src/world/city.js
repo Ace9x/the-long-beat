@@ -7,9 +7,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat, getLook } from '../render/registry.js';
 
 const CHX = 3, CHZ = 5; // blocks per chunk
-const STOREFRONT_H = 4.4;
+export const STOREFRONT_H = 4.4;
 
-class GB { // tiny geometry builder
+export class GB { // tiny geometry builder
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.i = []; this.v = 0; }
   quad(a, b, c, d, n, uvs, col) {
     const v = this.v;
@@ -33,6 +33,24 @@ class GB { // tiny geometry builder
     this.wall(x0, z0, x0, z1, y0, y1, z0 / us, z1 / us, y0 / vs, y1 / vs, col);
     if (topToo) this.top(x0, x1, z0, z1, y1, col, us, vs);
   }
+  // oriented box on a facade: face origin (fx,fz), along-face unit (dx,dz), outward normal (nx,nz)=(-dz,dx);
+  // spans t0..t1 along the face, o0..o1 outward, y0..y1 up
+  obox(fx, fz, dx, dz, t0, t1, o0, o1, y0, y1, col) {
+    const nx = -dz, nz = dx, P = (t, o, y) => [fx + dx * t + nx * o, y, fz + dz * t + nz * o], uv = [0, 0, 1, 0, 1, 1, 0, 1];
+    this.quad(P(t0, o1, y0), P(t1, o1, y0), P(t1, o1, y1), P(t0, o1, y1), [nx, 0, nz], uv, col);
+    this.quad(P(t1, o0, y0), P(t0, o0, y0), P(t0, o0, y1), P(t1, o0, y1), [-nx, 0, -nz], uv, col);
+    this.quad(P(t1, o1, y0), P(t1, o0, y0), P(t1, o0, y1), P(t1, o1, y1), [dx, 0, dz], uv, col);
+    this.quad(P(t0, o0, y0), P(t0, o1, y0), P(t0, o1, y1), P(t0, o0, y1), [-dx, 0, -dz], uv, col);
+    this.quad(P(t0, o1, y1), P(t1, o1, y1), P(t1, o0, y1), P(t0, o0, y1), [0, 1, 0], uv, col);
+    this.quad(P(t0, o0, y0), P(t1, o0, y0), P(t1, o1, y0), P(t0, o1, y0), [0, -1, 0], uv, col);
+  }
+  tri(a, b, c, n, uvs, col) {
+    const v = this.v;
+    for (const q of [a, b, c]) { this.p.push(q[0], q[1], q[2]); this.n.push(n[0], n[1], n[2]); this.c.push(col[0], col[1], col[2]); }
+    this.uv.push(...uvs);
+    this.i.push(v, v + 1, v + 2);
+    this.v += 3;
+  }
   build() {
     if (!this.v) return null;
     const g = new THREE.BufferGeometry();
@@ -46,10 +64,62 @@ class GB { // tiny geometry builder
   }
 }
 
-const STYLE_FLOOR = { tenement: 3.2, tenement2: 3.2, brownstone: 3.4, prewar: 3.2, prewar2: 3.2, deco: 3.2, modern: 3.5, warehouse: 4.5, loft: 4.0 };
+export const STYLE_FLOOR = { tenement: 3.2, tenement2: 3.2, brownstone: 3.4, prewar: 3.2, prewar2: 3.2, deco: 3.2, modern: 3.5, warehouse: 4.5, loft: 4.0 };
+
+
+// Modeled street-face detail for one facade edge [ax,az,bx,bz] (outward normal = (-dz,dx)): fire escapes on
+// tenements / pre-wars / lofts, window AC units, brownstone stoops with a parlour door. Shared by the grid city
+// and the OpenStreetMap city (src/world/osmworld.js), so faces can be at any angle.
+export function streetFaceDetail(gb, fc, style, H, store, R, extra = {}) {
+  const fh = STYLE_FLOOR[style] || 3.2, iron = [0.06, 0.06, 0.068], yS = store ? STOREFRONT_H : 0;
+  const len = Math.hypot(fc[2] - fc[0], fc[3] - fc[1]); if (len < 6) return;
+  const dx = (fc[2] - fc[0]) / len, dz = (fc[3] - fc[1]) / len;
+  const T = gb('trim'), bx = (t0, t1, o0, o1, y0, y1, col) => T.obox(fc[0], fc[1], dx, dz, t0, t1, o0, o1, y0, y1, col);
+  const P = (t, o) => [fc[0] + dx * t - dz * o, fc[1] + dz * t + dx * o];
+  const fireP = extra.fireP ?? 0.75;
+  if ((style === 'tenement' || style === 'tenement2' || style === 'prewar' || style === 'prewar2' || style === 'loft' || style === 'brownstone' && extra.brownFire) && H > 9 && H < 60 && R() < fireP) {
+    const w = Math.min(5.2, len - 2), c = len * (0.3 + R() * 0.4), t0 = Math.max(0.6, c - w / 2), t1 = Math.min(len - 0.6, t0 + w);
+    const top = Math.min(H - 2.5, yS + fh * 7);
+    for (let y = yS + fh; y <= top; y += fh) {
+      bx(t0, t1, 0.02, 1.15, y - 0.05, y, iron);
+      bx(t0, t1, 1.1, 1.15, y + 0.92, y + 0.97, iron);
+      bx(t0, t1, 1.11, 1.14, y + 0.45, y + 0.48, iron);
+      for (const t of [t0, t1 - 0.04, (t0 + t1) / 2]) bx(t, t + 0.04, 1.1, 1.15, y, y + 0.95, iron);
+      bx(t0, t0 + 0.04, 0.02, 1.15, y + 0.92, y + 0.97, iron); bx(t1 - 0.04, t1, 0.02, 1.15, y + 0.92, y + 0.97, iron);
+      bx(t0 + 0.2, t0 + 0.25, 0.05, 0.6, y - 0.6, y - 0.05, iron);
+      bx(t1 - 0.25, t1 - 0.2, 0.05, 0.6, y - 0.6, y - 0.05, iron);
+      if (y + fh <= top) {
+        const s0 = t0 + 0.4, s1 = s0 + Math.min(2.4, w - 1), a = P(s0, 0.35), b = P(s1, 0.35), a2 = P(s0, 0.95), b2 = P(s1, 0.95);
+        const uv = [0, 0, 1, 0, 1, 1, 0, 1];
+        T.quad([a[0], y, a[1]], [a2[0], y, a2[1]], [b2[0], y + fh, b2[1]], [b[0], y + fh, b[1]], [0, 0.7, 0], uv, iron);
+        T.quad([b[0], y + fh, b[1]], [b2[0], y + fh, b2[1]], [a2[0], y, a2[1]], [a[0], y, a[1]], [0, -0.7, 0], uv, iron);
+      }
+    }
+    bx(t0 + 0.5, t0 + 0.54, 0.9, 0.95, yS + fh - 2.6, yS + fh, iron); bx(t0 + 0.95, t0 + 0.99, 0.9, 0.95, yS + fh - 2.6, yS + fh, iron);
+  }
+  if (style !== 'modern' && style !== 'deco' && style !== 'warehouse') {
+    const n = Math.floor(R() * Math.min(6, len / 3));
+    for (let k = 0; k < n; k++) {
+      const t = 1 + R() * (len - 2.5), y = yS + fh * (1 + Math.floor(R() * Math.max(1, (H - yS) / fh - 1))) + 0.15;
+      if (y > H - 1.5) continue;
+      bx(t, t + 0.66, 0, 0.42, y, y + 0.42, [0.72, 0.7, 0.64]);
+      bx(t + 0.05, t + 0.61, 0.42, 0.44, y + 0.06, y + 0.36, [0.35, 0.35, 0.34]);
+    }
+  }
+  if (style === 'brownstone' && !store && !extra.noStoop) {
+    const t = len * (R() < 0.5 ? 0.25 : 0.62), sw = 1.7, sc = [0.36, 0.22, 0.17];
+    if (t + sw + 0.3 > len) return;
+    for (let k = 0; k < 7; k++) bx(t, t + sw, 0, 2.3 - k * 0.32, k * 0.19, (k + 1) * 0.19, sc);
+    bx(t - 0.22, t, 0, 2.45, 0, 1.5, sc); bx(t + sw, t + sw + 0.22, 0, 2.45, 0, 1.5, sc);
+    bx(t - 0.24, t + 0.02, 2.2, 2.45, 1.5, 1.62, [0.3, 0.18, 0.14]); bx(t + sw - 0.02, t + sw + 0.24, 2.2, 2.45, 1.5, 1.62, [0.3, 0.18, 0.14]);
+    bx(t + 0.25, t + sw - 0.25, 0.01, 0.08, 1.33, 3.6, [0.16, 0.08, 0.05]);
+    bx(t + 0.2, t + sw - 0.2, 0.01, 0.12, 3.6, 3.75, [0.42, 0.3, 0.24]);
+    bx(t + sw * 0.5 - 0.02, t + sw * 0.5 + 0.02, 0.08, 0.1, 1.4, 3.5, [0.1, 0.05, 0.03]);
+  }
+}
 
 export class City {
-  constructor(scene, T) {
+  constructor(scene, T, opts = {}) {
     this.scene = scene; this.T = T;
     this.root = new THREE.Group(); scene.add(this.root);
     this.chunks = [];
@@ -57,6 +127,7 @@ export class City {
     this.R = mulberry32(42);
     this.makeMaterials();
     this.makePropGeos();
+    if (opts.custom) return; // a subclass (src/world/osmworld.js) builds its own world
     for (let cx = 0; cx < Math.ceil(L.NBX / CHX); cx++) for (let cz = 0; cz < Math.ceil(L.NBZ / CHZ); cz++) this.buildChunk(cx, cz);
     this.buildGround();
     this.buildEl();
@@ -319,52 +390,7 @@ export class City {
         gb(R() < 0.5 ? 'graffiti' : 'graffiti2').wall(ax, az, bx, bz, yb, yb + w * 0.55, cu, cu + 0.25, cv, cv + 0.5, [1, 1, 1]);
       }
     }
-    // modeled street-face detail: fire escapes (tenements / pre-wars), window AC units, brownstone stoops
-    const fh = STYLE_FLOOR[style] || 3.2, iron = [0.06, 0.06, 0.068], yS = store ? STOREFRONT_H : 0;
-    for (const fc of faces) {
-      const len = Math.hypot(fc[2] - fc[0], fc[3] - fc[1]); if (len < 6) continue;
-      const dx = (fc[2] - fc[0]) / len, dz = (fc[3] - fc[1]) / len, nx = -dz, nz = dx;
-      const P = (t, o) => [fc[0] + dx * t + nx * o, fc[1] + dz * t + nz * o]; // along-face t, outward o
-      const bx = (t0, t1, o0, o1, y0, y1, col) => { const a = P(t0, o0), b = P(t1, o1); gb('trim').box(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1]), y0, y1, col, 4, 4, true); };
-      if ((style === 'tenement' || style === 'tenement2' || style === 'prewar' || style === 'loft') && H > 9 && H < 60 && R() < 0.75) {
-        const w = Math.min(5.2, len - 2), c = len * (0.3 + R() * 0.4), t0 = Math.max(0.6, c - w / 2), t1 = Math.min(len - 0.6, t0 + w);
-        const top = Math.min(H - 2.5, yS + fh * 7);
-        for (let y = yS + fh; y <= top; y += fh) {
-          bx(t0, t1, 0.02, 1.15, y - 0.05, y, iron);                        // grated platform
-          bx(t0, t1, 1.1, 1.15, y + 0.92, y + 0.97, iron);                  // top rail
-          bx(t0, t1, 1.11, 1.14, y + 0.45, y + 0.48, iron);                 // mid rail
-          for (const t of [t0, t1 - 0.04, (t0 + t1) / 2]) bx(t, t + 0.04, 1.1, 1.15, y, y + 0.95, iron); // posts
-          bx(t0, t0 + 0.04, 0.02, 1.15, y + 0.92, y + 0.97, iron); bx(t1 - 0.04, t1, 0.02, 1.15, y + 0.92, y + 0.97, iron);
-          bx(t0 + 0.2, t0 + 0.25, 0.05, 0.6, y - 0.6, y - 0.05, iron);    // brackets
-          bx(t1 - 0.25, t1 - 0.2, 0.05, 0.6, y - 0.6, y - 0.05, iron);
-          if (y + fh <= top) { // stair to the next landing: sloped stringer strip
-            const s0 = t0 + 0.4, s1 = s0 + Math.min(2.4, w - 1), a = P(s0, 0.35), b = P(s1, 0.35), a2 = P(s0, 0.95), b2 = P(s1, 0.95);
-            const n = [0, 0.7, 0], uv = [0, 0, 1, 0, 1, 1, 0, 1];
-            gb('trim').quad([a[0], y, a[1]], [a2[0], y, a2[1]], [b2[0], y + fh, b2[1]], [b[0], y + fh, b[1]], n, uv, iron);
-            gb('trim').quad([b[0], y + fh, b[1]], [b2[0], y + fh, b2[1]], [a2[0], y, a2[1]], [a[0], y, a[1]], [0, -0.7, 0], uv, iron);
-          }
-        }
-        bx(t0 + 0.5, t0 + 0.54, 0.9, 0.95, yS + fh - 2.6, yS + fh, iron); bx(t0 + 0.95, t0 + 0.99, 0.9, 0.95, yS + fh - 2.6, yS + fh, iron); // drop ladder
-      }
-      if (style !== 'modern' && style !== 'deco' && style !== 'warehouse') { // window AC units
-        const n = Math.floor(R() * Math.min(6, len / 3));
-        for (let k = 0; k < n; k++) {
-          const t = 1 + R() * (len - 2.5), y = yS + fh * (1 + Math.floor(R() * Math.max(1, (H - yS) / fh - 1))) + 0.15;
-          if (y > H - 1.5) continue;
-          bx(t, t + 0.66, 0, 0.42, y, y + 0.42, [0.72, 0.7, 0.64]);
-          bx(t + 0.05, t + 0.61, 0.42, 0.44, y + 0.06, y + 0.36, [0.35, 0.35, 0.34]);
-        }
-      }
-      if (style === 'brownstone' && !store) { // stoop: steps up to a parlour-floor door, with low side walls
-        const t = len * (R() < 0.5 ? 0.25 : 0.62), sw = 1.7, sc = [0.36, 0.22, 0.17];
-        for (let k = 0; k < 7; k++) bx(t, t + sw, 0, 2.3 - k * 0.32, k * 0.19, (k + 1) * 0.19, sc);
-        bx(t - 0.22, t, 0, 2.45, 0, 1.5, sc); bx(t + sw, t + sw + 0.22, 0, 2.45, 0, 1.5, sc);
-        bx(t - 0.24, t + 0.02, 2.2, 2.45, 1.5, 1.62, [0.3, 0.18, 0.14]); bx(t + sw - 0.02, t + sw + 0.24, 2.2, 2.45, 1.5, 1.62, [0.3, 0.18, 0.14]);
-        bx(t + 0.25, t + sw - 0.25, 0.01, 0.08, 1.33, 3.6, [0.16, 0.08, 0.05]);   // door
-        bx(t + 0.2, t + sw - 0.2, 0.01, 0.12, 3.6, 3.75, [0.42, 0.3, 0.24]);      // lintel
-        bx(t + sw * 0.5 - 0.02, t + sw * 0.5 + 0.02, 0.08, 0.1, 1.4, 3.5, [0.1, 0.05, 0.03]);
-      }
-    }
+    for (const fc of faces) streetFaceDetail(gb, fc, style, H, store, R);
     // rooftop billboard in the Deuce / midtown low rises
     if ((d === 'deuce' || (d === 'midtown' && H < 60)) && R() < 0.35 && lot.x1 - lot.x0 > 9) {
       const front = lot.n ? z0 : z1, nz = lot.n ? -1 : 1;

@@ -44,9 +44,10 @@ export class GltfHuman {
       if (o.isMesh) {
         o.castShadow = true; o.frustumCulled = !o.isSkinnedMesh; // skinned bounds don't follow the pose
         const pal = o.material?.userData?.cells ? paletteMaterial(o.material, tint, look) : null;
-        if (pal) { o.material = adoptMaterial(pal); return; }
+        if (pal) { o.material = adoptMaterial(pal); o.material.userData.noSnow = true; return; }
         const f = tint[o.material?.name] || tint[o.name];
         o.material = adoptMaterial(o.material, f && look?.[f] ? { tint: look[f] } : undefined);
+        if (o.material && !Array.isArray(o.material)) o.material.userData.noSnow = true; // no snow caps on people
       }
     });
     const find = (n) => n && (inst.getObjectByName(n) || inst.getObjectByName(n.replace(/[:\s]/g, '')));

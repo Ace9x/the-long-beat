@@ -8,7 +8,7 @@ async function run(name, fn) {
   if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   const page = await browser.newPage({ viewport: { width: 400, height: 240 } });
   page.on('pageerror', e => errs.push(name + ': ' + e.message + ' ' + e.stack));
-  await page.goto(base); await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
+  await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(base)); await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
   await page.evaluate(() => { __game.manual = true; __game.render = () => {}; window.ff = (s, each) => { for (let k = 0; k < s * 30; k++) { each?.(); __game.step(1 / 30); __game.input.endFrame(); } };
     window.place = (x, z, faceX, faceZ) => { const P = __game.player; P.pos.x = x; P.pos.z = z; P.yaw = Math.atan2(faceX - x, faceZ - z); P.camYaw = P.yaw + Math.PI; P.camPitch = 0.08; __game.police.resetPerception(); };
     window.aimAt = (p, on = true) => { const P = __game.player; __game.input.mouse.right = on; if (on) { const c = __game.camera.position; P.camYaw = Math.atan2(p.x - c.x, p.z - c.z) + Math.PI; P.camPitch = Math.atan2(c.y - 1.3, Math.hypot(p.x - c.x, p.z - c.z)) * 0.9; } __game.camera.updateMatrixWorld(true); }; });

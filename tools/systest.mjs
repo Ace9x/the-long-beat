@@ -8,7 +8,7 @@ async function open() {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', e => errs.push('pageerror: ' + e.message + '\n' + e.stack));
-  await page.goto(base);
+  await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(base));
   await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
   await page.evaluate(() => { __game.manual = true; __game.render = () => {}; window.ff = (secs) => { for (let i = 0; i < secs * 30; i++) { __game.step(1 / 30); __game.input.endFrame(); } }; });
   return page;

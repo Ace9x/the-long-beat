@@ -160,9 +160,15 @@ export class Audio {
     this.trainG = c.createGain(); this.trainG.gain.value = 0;
     const tr = this.noise(this.brown); const tf = c.createBiquadFilter(); tf.type = 'lowpass'; tf.frequency.value = 900; tr.connect(tf); tf.connect(this.trainG); this.trainG.connect(this.out); tr.start();
   }
-  ambience(dt, { night, steam, train, distantRate = 1 }) {
+  thunder(k = 1) { // rolling low rumble with a sharp crack at the front
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime, out = this.chain(0.9 * k, (Math.random() - 0.5) * 0.6);
+    const s = this.noise(this.brown); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(90, t + 3.5);
+    const e = c.createGain(); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(1.4, t + 0.08); e.gain.exponentialRampToValueAtTime(0.001, t + 4.5);
+    s.connect(f); f.connect(e); e.connect(out); s.start(t); s.stop(t + 4.6);
+  }
+  ambience(dt, { night, steam, train, rain = 0, distantRate = 1 }) {
     if (!this.ctx) return; const t = this.ctx.currentTime;
-    this.hissG.gain.setTargetAtTime(steam * 0.05, t, 0.3);
+    this.hissG.gain.setTargetAtTime(steam * 0.05 + rain * 0.09, t, 0.3);
     this.trainG.gain.setTargetAtTime(train * 0.5 * (0.7 + 0.3 * Math.sin(t * 23)), t, 0.05);
     this.ambT = (this.ambT || 0) - dt;
     if (this.ambT < 0) {

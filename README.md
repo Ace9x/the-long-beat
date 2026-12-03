@@ -37,6 +37,18 @@ npm run preview               # serves dist/ on http://localhost:4185 (fixed por
 | F1 / F3 | hide HUD / debug | |
 
 ## What is in it
+- **Real map (default):** East New York, Brooklyn ("Calloway Flats" in the fiction), built from OpenStreetMap data (© OpenStreetMap contributors, ODbL). It has the real streets and names (minimap and HUD location), building footprints and heights as stylized period buildings, shops reskinned as period storefronts with neon blade signs, parks, and the BMT Jamaica Line El over Fulton St. Ambient traffic, parked cars, pedestrians, patrol cars and the "walk the beat with Sgt. Mulcahy" mission run on it. The story missions still use the fictional grid: pick them from the title screen, or add `?map=grid`; `?map=eny` returns to the real map. Rebuild the data with `tools/fetch-osm.sh` and `node tools/build-osm.mjs`.
+- **Time, weather and seasons** (`src/world/environment.js`, data-driven tables):
+  - A full day/night cycle takes 24 real minutes, with dawn, day, golden-hour, dusk and night lighting.
+  - The calendar drives the season. Winter has snow cover, slush and breath fog; spring has showers and green trees; summer has haze and open hydrants; fall has orange leaves and wind.
+  - Weather is clear, overcast, rain, storm (with lightning and thunder), fog or snow. It changes by season-weighted random transitions, and rain is more likely at night.
+  - Wet or snowy roads cut car grip. Pedestrians dress for the season, carry umbrellas in the rain, and thin out in storms.
+  - The pause menu has overrides for Time, Weather and Season.
+- **Rendering:**
+  - Wet PBR streets with Poly Haven detail and normal maps.
+  - Planar reflections on Medium/High (half resolution, updated every frame on High and every second frame on Medium). Low uses only the cube-map probe and lamp highlights.
+  - Bloom on neon and headlights, rain and snow particles, and fog.
+  - Realistic-proportion MakeHuman people on Medium/High; Low keeps the lighter Quaternius people.
 - **City:** a 12×30-block one-way Manhattan grid (11th Ave → 1st Ave, W/E 30th–60th St). It has districts (The Deuce, Hell's Kitchen, Garment, Midtown, East Side, docks), a park, the 3rd Ave El with a moving graffiti train and stations, subway entrances, piers and a waterfront. Streets have storefronts, fire escapes, graffiti, steam vents, payphones, hydrants and working traffic signals on a green wave. Day/night cycle with sodium streetlights. The **era switch** (1975/85/95) changes the colour grade, lamp colour, graffiti and:
   - **Cars:** silhouettes (1975 long land yachts, chrome bumpers, vinyl roofs, Checker-style cab with checker band, gumball lights; 1995 shorter aero wedges, body-colour bumpers, full-width lightbars), police livery, palettes and the traffic mix (1975 wagons/coupes, 1995 compacts/minivans).
   - **Phones:** 1975 corner police call boxes (3 s direct line); payphones are vandalised most in 1985 (a witness finds a dead phone and runs to the next); 1995 witnesses may carry a cell phone, get about 22 m clear and call from where they stand.

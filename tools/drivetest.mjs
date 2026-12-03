@@ -2,7 +2,7 @@ import { chromium } from 'playwright';
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 page.on('pageerror', e => console.log('pageerror', e.message, e.stack));
-await page.goto(process.argv[2] || 'http://localhost:4185/');
+await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(process.argv[2] || 'http://localhost:4185/'));
 await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
 const r = await page.evaluate(() => {
   const g = __game, D = __dbg; g.manual = true; g.render = () => {};

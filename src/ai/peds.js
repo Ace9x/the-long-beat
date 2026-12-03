@@ -1,5 +1,8 @@
 // Crowd pedestrians: sidewalk rings, crosswalks w/ walk signals, reactions, witnesses → payphones.
 import * as L from '../world/layout.js';
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mat } from '../render/registry.js';
 import { Human, randomLook } from '../entities/human.js';
 import { createHuman } from '../entities/humanModel.js';
 import { clamp, rand, pick, angleWrap, dampAngle, dist } from '../core/util.js';
@@ -19,6 +22,25 @@ function ringPos(R, t, off = 0) { // t along perimeter, NW→NE→SE→SW→NW; 
   t -= R.W; return [R.x0 - off, R.z1 - t, 3];
 }
 const CORNER_T = (R) => [0, R.W, R.W + R.H, 2 * R.W + R.H];
+
+// umbrellas (rain/snow): a few shared geometries, one per canopy colour, parented to the ped's root
+let UMB = null;
+function addUmbrella(p) {
+  if (!UMB) {
+    UMB = [[0.02, 0.02, 0.025], [0.02, 0.02, 0.025], [0.35, 0.05, 0.05], [0.05, 0.08, 0.22], [0.5, 0.42, 0.12]].map(c => {
+      const can = new THREE.ConeGeometry(0.58, 0.26, 10, 1, true); can.translate(0, 2.02, 0);
+      const sh = new THREE.CylinderGeometry(0.012, 0.012, 0.95, 4); sh.translate(0, 1.55, 0);
+      const g = mergeGeometries([can.toNonIndexed(), sh.toNonIndexed()]);
+      const n = g.attributes.position.count, col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set(i < can.toNonIndexed().attributes.position.count ? c : [0.1, 0.08, 0.06], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+      return g;
+    });
+  }
+  const m = new THREE.Mesh(UMB[Math.floor(Math.random() * UMB.length)], mat('trim'));
+  m.position.set(0.18, 0, 0.05); m.rotation.z = -0.08; m.castShadow = false;
+  p.human.root.add(m); p.umbrella = m;
+}
 
 let PID = 0;
 export class Ped {
@@ -54,14 +76,17 @@ export class Crowd {
   constructor(game) {
     this.game = game; this.peds = []; this.density = 1; this.spawnT = 0;
   }
-  get target() { return Math.round(80 * this.density); }
+  get target() { return Math.round(80 * this.density * (this.game.env ? this.game.env.pedScale : 1)); }
   spawnCiv(x, z, nav) {
-    const p = new Ped(this.game, randomLook('civ'), 'civ');
+    const look = randomLook('civ'); this.game.env?.dress(look); // season clothes, umbrella in the rain
+    const p = new Ped(this.game, look, 'civ');
+    if (look.umbrella) addUmbrella(p);
     p.x = x; p.z = z; p.nav = nav; p.walkSpeed = rand(1.1, 1.6);
     this.peds.push(p); this.game.peds.push(p);
     return p;
   }
   randomSidewalkSpot(px, pz, rmin, rmax) {
+    if (L.MAP) return L.MAP.sidewalkSpot(px, pz, rmin, rmax);
     for (let k = 0; k < 10; k++) {
       const a = Math.random() * 6.283, r = rand(rmin, rmax);
       const bx = Math.floor((px + Math.cos(a) * r) / L.PX), bz = Math.floor((pz + Math.sin(a) * r) / L.PZ);
@@ -118,6 +143,7 @@ export function moveAway(p, fx, fz, speed, dt) {
 }
 
 export function walkRing(p, dt, g) {
+  if (L.MAP) return L.MAP.walk(p, dt, steerTo);
   const n = p.nav; if (!n) return;
   if (!n.R) n.R = ring(n.bx, n.bz);
   const R = n.R, sp = p.walkSpeed || 1.3;

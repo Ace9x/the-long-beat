@@ -118,7 +118,10 @@ export class Police {
   spawnPatrols() {
     const g = this.g, P = g.player.pos;
     const patrols = this.units.filter(u => u.state === 'patrol');
-    if (patrols.length < 2) {
+    if (patrols.length < 2 && L.MAP) {
+      const car = g.traffic.spawn(P.x, P.z, 120, 220, 'police');
+      if (car) { car.driver = 'cop'; const u = { id: ++UID, car, driver: null, crew: [{ ped: null }, { ped: null }], state: 'patrol', t: 0 }; car.unit = u; this.units.push(u); }
+    } else if (patrols.length < 2) {
       const ai = g.traffic.randomLane(P.x, P.z, 120, 220);
       if (ai && !g.inView(ai.axis === 'ave' ? L.aveX(ai.idx) : ai.s, ai.axis === 'ave' ? ai.s : L.stZ(ai.idx), 4)) {
         const car = new Vehicle('police', '#fff', g.era, g.T); g.scene.add(car.mesh); g.vehicles.push(car);
@@ -143,6 +146,7 @@ export class Police {
   }
   spawnResponder(tx, tz) {
     const g = this.g;
+    if (L.MAP) return null; // responders path-find on the grid; not ported to the real map yet
     // arrive from a road position 160-230 m out, never inside the camera view (Cyberpunk 2.0 rule)
     for (let k = 0; k < 14; k++) {
       const ai = g.traffic.randomLane(tx, tz, 160, 230);

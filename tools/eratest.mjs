@@ -9,7 +9,7 @@ async function run(name, fn) {
   const page = await browser.newPage({ viewport: { width: 400, height: 240 } });
   page.on('pageerror', e => errs.push(name + ': ' + e.message + ' ' + e.stack));
   page.on('console', m => { if (m.type() === 'error') errs.push(name + ': console ' + m.text()); });
-  await page.goto(base); await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
+  await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(base)); await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
   await page.evaluate(() => { __game.manual = true; __game.render = () => {}; window.ff = (s, each) => { for (let k = 0; k < s * 30; k++) { each?.(); __game.step(1 / 30); __game.input.endFrame(); } };
     window.place = (x, z) => { const P = __game.player; P.pos.x = x; P.pos.z = z; __game.police.resetPerception(); };
     window.mkWitness = (p, from) => { p.report = { crime: 'assault', pos: { x: from.x, z: from.z }, conf: 0.6, desc: 'test', identified: false, t: __game.time }; p.fleeFrom = { x: from.x, z: from.z }; p.phone = null; p.triedPhones = null; p.setState('witness'); };

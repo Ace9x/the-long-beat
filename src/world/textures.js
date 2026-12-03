@@ -480,6 +480,25 @@ function smoke() {
   }
   return tex(c, false, false);
 }
+// vertical neon blade signs (8 cells across): dark enamel box, glowing tube letters with a halo; the material
+// multiplies by the night factor so letters read unlit by day and blaze (and bloom) after dark
+export const NEON_WORDS = [['LIQUORS', '#ff3a3a'], ['BAR', '#ff4fd8'], ['PAWN', '#3ae0ff'], ['HOTEL', '#ff5a2a'], ['DELI', '#7aff6a'], ['DISCO', '#c06aff'], ['RECORDS', '#ffd23a'], ['BODEGA', '#3aff9a']];
+function neonSigns() {
+  const W = 128, H = 512, [c, g] = canvas(W * 8, H);
+  NEON_WORDS.forEach(([w, col], i) => {
+    const x0 = i * W;
+    g.fillStyle = '#120e10'; g.fillRect(x0, 0, W, H);
+    g.strokeStyle = col; g.globalAlpha = 0.55; g.lineWidth = 4; g.strokeRect(x0 + 8, 8, W - 16, H - 16); g.globalAlpha = 1;
+    const n = w.length, step = (H - 40) / n, fs = Math.min(84, step * 0.95);
+    g.font = `${fs}px Bungee, Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let k = 0; k < n; k++) {
+      const y = 20 + step * (k + 0.5);
+      g.shadowColor = col; g.shadowBlur = 22; g.fillStyle = col; g.fillText(w[k], x0 + W / 2, y);
+      g.shadowBlur = 0; g.fillStyle = '#fff6f0'; g.globalAlpha = 0.75; g.fillText(w[k], x0 + W / 2, y); g.globalAlpha = 1;
+    }
+  });
+  return tex(c, false, false);
+}
 function textTex(lines, w, h, bg, fg, font) {
   const [c, g] = canvas(w, h);
   g.fillStyle = bg; g.fillRect(0, 0, w, h);
@@ -545,6 +564,7 @@ export function buildTextures(seed = 1985) {
   T.glow = radial();
   T.smoke = smoke();
   T.billboards = billboards();
+  T.neonSigns = neonSigns();
   T.taxiSign = textTex(['TAXI'], 128, 32, '#f6e7a0', '#222', 'bold 24px Oswald, sans-serif');
   T.policeDoor = textTex(['POLICE'], 256, 64, '#f2f2f2', '#173a8a', '700 40px Oswald, sans-serif');
   T.marquee = textTex(['KUNG FU', 'TRIPLE FEATURE'], 256, 128, '#f6efd0', '#111', '700 34px Oswald, sans-serif');

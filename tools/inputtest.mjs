@@ -5,7 +5,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
 const errs = [];
 page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); });
 page.on('pageerror', e => errs.push('pageerror: ' + e.message + '\n' + e.stack));
-await page.goto(process.argv[2] || 'http://localhost:4185/');
+await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(process.argv[2] || 'http://localhost:4185/'));
 await page.waitForFunction(() => window.__dbg && __game.frames > 2, null, { timeout: 180000 });
 await page.click('#go-free');
 const st = () => page.evaluate(() => __dbg.state());

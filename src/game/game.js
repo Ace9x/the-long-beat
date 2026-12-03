@@ -5,6 +5,9 @@ import { buildTextures, setAniso, setPhotoWalls, setTexDetail } from '../world/t
 import { ModelLibrary, setModels } from '../render/models.js';
 import { loadPhotoTextures, PHOTO } from '../render/photo.js';
 import { City } from '../world/city.js';
+import { OSMWorld, loadMap } from '../world/osmworld.js';
+import { MapTraffic } from '../ai/maptraffic.js';
+import { MapBeat } from './beat.js';
 import { Train } from '../world/train.js';
 import { createLook } from '../render/look.js';
 import { Input } from '../core/input.js';
@@ -25,7 +28,15 @@ import { civThink, civReact, perpThink, sees, lightFactor, say, rejoinRoutine } 
 import { HUD } from '../ui/hud.js';
 import { Menus } from '../ui/menus.js';
 import { initialSettings } from './settings.js';
+import { Environment } from '../world/environment.js';
+import { ROAD } from '../entities/vehicle.js';
 
+// ?map=grid|eny (remembered); default: the real East New York map
+function chooseMap() {
+  const q = new URLSearchParams(location.search).get('map');
+  if (q) { const m = q.replace(/[^\w-]/g, ''); try { localStorage.setItem('longbeat.map', m); } catch { /* private mode */ } return m; }
+  try { return localStorage.getItem('longbeat.map') || 'eny'; } catch { return 'eny'; }
+}
 const SPAWN = { x: L.aveX(3) + L.AW / 2 + 2.5, z: L.stZ(18) + 20 }; // 8th Ave & W 42nd St, the Deuce
 
 export class Game {
@@ -46,6 +57,7 @@ export class Game {
     this.look = createLook(this); // renderer, sky/lighting, fog, post — swappable (src/render/look.js)
     const r = this.renderer = this.look.renderer;
     this.sky = this.look.sky; this.post = this.look.post;
+    this.env = this.look.env = this.sky.env = new Environment(this); // calendar, season, weather
     setAniso(Math.min(8, r.capabilities.getMaxAnisotropy()));
     // CC0 photo detail (brick, stone, asphalt, pavement); normal/roughness maps only above Low
     await loadPhotoTextures(r, { normals: this.settings.quality !== 'low' });
@@ -56,8 +68,15 @@ export class Game {
     this.models = await new ModelLibrary().load(`models/manifest${mq ? '.' + mq.replace(/[^\w-]/g, '') : ''}.json`, document.baseURI, { hi: this.settings.quality !== 'low' && !/[?&]lowpeople/.test(location.search) });
     setModels(this.models); this.models.era = this.era;
     setCarGlowTexture(this.T.glow);
-    this.city = new City(this.scene, this.T);
-    this.train = new Train(this.scene, this.city, this.T);
+    // World: the real East New York street map (OpenStreetMap) by default; ?map=grid = the original Midtown grid
+    // the story missions are built on.
+    this.mapName = chooseMap();
+    if (this.mapName !== 'grid') {
+      try { this.city = new OSMWorld(this.scene, this.T, await loadMap(this.mapName)); L.setMap(this.city); this.mapMode = true; }
+      catch (e) { console.warn('map load failed, using grid', e); this.mapName = 'grid'; }
+    }
+    if (!this.mapMode) this.city = new City(this.scene, this.T);
+    this.train = this.mapMode ? { update() {}, noiseAt() { return 0; } } : new Train(this.scene, this.city, this.T);
     this.input = new Input(r.domElement);
     this.audio = new Audio();
     this.fx = new Effects(this.scene, this.T);
@@ -65,23 +84,44 @@ export class Game {
     this.rep = new Rep(this);
     this.hud = new HUD(this);
     this.player = new Player(this);
-    this.traffic = new Traffic(this);
+    this.traffic = this.mapMode ? new MapTraffic(this, this.city) : new Traffic(this);
     this.crowd = new Crowd(this);
     this.police = new Police(this);
-    this.crimes = new Crimes(this);
+    this.crimes = this.mapMode ? { active: [], update() {} } : new Crimes(this); // dispatch calls need the grid (not ported yet)
     this.cutscene = new Cutscene(this);
-    this.mission = new Missions(this);
+    this.mission = this.mapMode ? new MapBeat(this, this.city) : new Missions(this);
     this.menus = new Menus(this);
     // the player's unmarked car (a brown Fury-style detective sedan) parked at the curb
     this.headlight = new THREE.SpotLight(0xfff0d0, 0, 60, 0.5, 0.5, 1.2); this.scene.add(this.headlight); this.scene.add(this.headlight.target);
-    this.player.spawn(SPAWN.x, SPAWN.z, Math.PI);
-    this.spawnPlayerCar();
+    if (this.mapMode) this.spawnOnMap();
+    else { this.player.spawn(SPAWN.x, SPAWN.z, Math.PI); this.spawnPlayerCar(); }
     this.applySettings();
     this.setEra(this.era, true);
     addEventListener('resize', () => this.resize()); this.resize();
     this.last = performance.now();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
+  }
+  // real-map start: on the corner of Pitkin Ave & Pennsylvania Ave, patrol car at the curb
+  spawnOnMap() {
+    const W = this.city;
+    const j = W.junctions.find(q => { const n = [...q.roads].map(r => r.label); return n.includes('Pitkin Ave') && n.includes('Pennsylvania Ave'); }) || W.junctions[0];
+    const pen = [...j.roads].find(r => r.label === 'Pennsylvania Ave') || [...j.roads][0];
+    // the Pennsylvania Ave segment leaving the junction, and its direction
+    let seg = null, dir = 1;
+    for (const s of pen.segs) { if (Math.hypot(s.ax - j.x, s.az - j.z) < 2) { seg = s; dir = 1; break; } if (Math.hypot(s.bx - j.x, s.bz - j.z) < 2) { seg = s; dir = -1; break; } }
+    seg ||= pen.segs[0];
+    const dx = seg.dx * dir, dz = seg.dz * dir, nx = -dz, nz = dx;
+    let side = 1;
+    const sx = (k) => j.x + dx * 26 + nx * k * (seg.hw + 2.2), sz = (k) => j.z + dz * 26 + nz * k * (seg.hw + 2.2);
+    if (L.isSolid(sx(1), sz(1))) side = -1;
+    const px = sx(side), pz = sz(side);
+    this.player.spawn(px, pz, Math.atan2(-dx, -dz));
+    const c = new Vehicle(this.era === 1975 ? 'police' : 'sedan', this.era === 1975 ? '#fff' : '#3b2a1e', this.era, this.T);
+    const cx = j.x + dx * 20 + nx * side * (seg.hw - 1.3), cz = j.z + dz * 20 + nz * side * (seg.hw - 1.3);
+    c.setPose(cx, cz, side > 0 ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz)); c.mode = 'physics'; c.keep = true; c.health = c.maxHealth = 130;
+    this.scene.add(c.mesh); this.vehicles.push(c); this.myCar = c;
+    this.mapSpawn = { x: px, z: pz };
   }
   spawnPlayerCar() {
     const c = new Vehicle('sedan', '#3b2a1e', this.era, this.T);
@@ -105,6 +145,7 @@ export class Game {
   setEra(era, initial) {
     this.era = era; this.settings.era = era;
     this.look.setEra(era);
+    if (!initial) this.env.setEra(era);
     if (this.models) { this.models.era = era; if (this.player && !initial) this.player.rebuildHuman(); }
     if (!initial) {
       for (const c of [...this.traffic.cars]) if (c.driver !== 'player') this.removeVehicle(c);
@@ -112,7 +153,22 @@ export class Game {
       this.hud.toast(`ERA: ${era} — grade, livery, cars, lamps and graffiti density swapped`);
     }
   }
-  dateString() { return `AUG 14 ${this.era}`; }
+  // season touches: breath fog in the cold, open hydrants spraying on hot summer days
+  seasonFx(dt) {
+    const E = this.env, cam = this.camera.position;
+    this._breathT = (this._breathT || 0) - dt;
+    if (E.S.tempC < 5 && this._breathT <= 0) {
+      this._breathT = 0.35;
+      const who = [this.player.car ? null : { x: this.player.pos.x, z: this.player.pos.z, h: this.player.yaw }, ...this.nearPeds(cam.x, cam.z, 14)];
+      for (const p of who) if (p && !p.dead && Math.random() < 0.3) { const fx = Math.sin(p.h), fz = Math.cos(p.h); this.fx.steam.emit(p.x + fx * 0.25, 1.62, p.z + fz * 0.25, fx * 0.5, 0.15, fz * 0.5, 1.1, 0.1, 0.45, 0.92, 0.93, 0.95, 0.22, 1.2, -0.05); }
+    }
+    const hot = E.season === 'summer' && E.cur.rain < 0.2 && this.sky.hour > 9 && this.sky.hour < 20;
+    if (hot && this.city.hydrants) for (const h of this.city.hydrants) {
+      if (!h.open || Math.abs(h.x - cam.x) > 70 || Math.abs(h.z - cam.z) > 70) continue;
+      for (let k = 0; k < 3; k++) if (Math.random() < dt * 30) { const sp = 6 + Math.random() * 2.5, j = (Math.random() - 0.5) * 0.35; this.fx.steam.emit(h.x, 0.65, h.z, (h.nx + j * h.nz) * sp, 2.2 + Math.random(), (h.nz - j * h.nx) * sp, 0.9, 0.12, 0.6, 0.8, 0.86, 0.92, 0.5, 0.3, 9.8); }
+    }
+  }
+  dateString() { return this.env.dateString(this.era); }
   // ---------------- spatial helpers ----------------
   nearCars(x, z, r) { return this.carHash.query(x, z, r + 4, []).filter(c => Math.abs(c.x - x) < r + 4 && Math.abs(c.z - z) < r + 4); }
   nearPeds(x, z, r) { return this.pedHash.query(x, z, r, []).filter(p => (p.x - x) ** 2 + (p.z - z) ** 2 < r * r); }
@@ -158,7 +214,7 @@ export class Game {
   }
   district(x, z) {
     const bx = clamp(Math.floor(x / L.PX), 0, L.NBX - 1), bz = clamp(Math.floor(z / L.PZ), 0, L.NBZ - 1);
-    const k = L.district(bx, bz);
+    const k = L.MAP ? 'eny' : L.district(bx, bz);
     if (!this.districts[k]) { const D = L.DISTRICTS[k] || { label: k.toUpperCase(), base: 50 }; this.districts[k] = { name: k, label: D.label, base: D.base, pressure: D.base }; }
     return this.districts[k];
   }
@@ -325,13 +381,13 @@ export class Game {
     if (this.over) return; this.over = true;
     this.big('BOOKED', 'Your own precinct processes you. Badge -10, fine $' + Math.round(this.money * 0.1) + '. The story goes on.');
     this.rep.change({ badge: -10 }, null); this.money = Math.round(this.money * 0.9);
-    setTimeout(() => this.respawn(L.aveX(3) + L.AW / 2 + 2, L.stZ(12) + 14), 4000);
+    setTimeout(() => this.mapMode ? this.respawn(this.mapSpawn.x, this.mapSpawn.z) : this.respawn(L.aveX(3) + L.AW / 2 + 2, L.stZ(12) + 14), 4000);
   }
   wasted() {
     if (this.over) return; this.over = true;
     this.big('OFFICER DOWN', '10-13. Danny wakes up at St. Clare\'s. Medical bills: $' + Math.round(this.money * 0.05));
     this.money = Math.round(this.money * 0.95);
-    setTimeout(() => this.respawn(L.aveX(2) + L.AW / 2 + 2, L.stZ(20) + 14), 4000);
+    setTimeout(() => this.mapMode ? this.respawn(this.mapSpawn.x, this.mapSpawn.z) : this.respawn(L.aveX(2) + L.AW / 2 + 2, L.stZ(20) + 14), 4000);
   }
   respawn(x, z) {
     this.over = false; this.police.clear(null); this.police.cold = null;
@@ -382,7 +438,8 @@ export class Game {
     this.time += dt;
     this.camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
-    this.look.update(dt, this.settings.timeScale, this.player.pos, this.era);
+    this.env.update(dt); ROAD.grip = this.env.grip;
+    this.look.update(dt, this.env.timeScale(), this.player.pos, this.era);
     this.respawnBurst = Math.max(0, (this.respawnBurst || 0) - dt);
     this.shake = Math.max(0, this.shake - dt * 3); this.panic = Math.max(0, this.panic - dt);
     // spatial hashes
@@ -431,7 +488,8 @@ export class Game {
     // audio
     const A = this.audio; A.listener.x = this.camera.position.x; A.listener.z = this.camera.position.z; A.listener.yaw = this.player.camYaw + Math.PI;
     let steam = 0; for (const v of this.city.vents) { const d = Math.hypot(v.x - P.pos.x, v.z - P.pos.z); if (d < 25) steam = Math.max(steam, 1 - d / 25); }
-    A.ambience(dt, { night: this.sky.night, steam, train: this.train.noiseAt(P.pos.x, P.pos.z) });
+    A.ambience(dt, { night: this.sky.night, steam, rain: Math.max(this.env.cur.rain, this.env.cur.snow * 0.2), train: this.train.noiseAt(P.pos.x, P.pos.z) });
+    this.seasonFx(dt);
     this.hud.update(dt);
   }
   carCollisions() {

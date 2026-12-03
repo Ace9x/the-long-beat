@@ -15,6 +15,7 @@
 // occupies in that atlas ([u0, v0, su, sv]) — City applies it as a per-vertex 'atlas' attribute.
 // The stylized look keeps every slot separate (batchKey = slot, atlasRect = null).
 import * as THREE from 'three';
+import { reflectPatch } from './reflect.js';
 import { G } from './citylight.js';
 import { eraSignage } from '../world/textures.js';
 import { detailPatch, PHOTO, useEnv } from './photo.js';
@@ -89,14 +90,15 @@ export class StylizedMaterials {
       case 'store': return lit(S({ map: T.store.map, emissiveMap: T.store.emis, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.7 }));
       case 'roof': return lit(PHOTO.ready ? detailPatch(S({ color: 0x9a948c, vertexColors: true, roughness: 1 }), { key: 'roof', mode: 'world', strength: 0.5 }) : S({ map: T.roof, vertexColors: true, roughness: 1 }));
       case 'trim': return lit(S({ vertexColors: true, roughness: 0.85 }));
-      case 'sidewalk': return lit(PHOTO.ready ? useEnv(detailPatch(S({ color: 0xb4aca2, vertexColors: true, roughness: 0.9 }), { key: 'pavement', mode: 'world', wet: true, normalScale: 0.8, strength: 0.55 }), 0.8) : S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
-      case 'grass': return lit(S({ map: T.grass, vertexColors: true, roughness: 1 }));
-      case 'road': return lit(PHOTO.ready ? useEnv(detailPatch(S({ color: 0x9c9a98, roughness: 0.85, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, normalScale: 0.9, strength: 0.6 }), 1) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
+      case 'sidewalk': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0xb4aca2, vertexColors: true, roughness: 0.9 }), { key: 'pavement', mode: 'world', wet: true, normalScale: 0.8, strength: 0.55 }), 0.45), 0.8) : S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
+      case 'grass': return lit(S({ map: T.grass, vertexColors: true, roughness: 1 }), { foliage: 'grass' });
+      case 'road': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0x9c9a98, roughness: 0.85, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, normalScale: 0.9, strength: 0.6 }), 1.0), 1) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
       case 'mark': return lit(S({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       case 'graffiti': return lit(S({ map: T.graffiti, transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       case 'neon': return B({ vertexColors: true, toneMapped: false });
+      case 'neonSign': return B({ map: T.neonSigns, toneMapped: false, side: THREE.DoubleSide });
       case 'billboard': return S({ map: T.billboards, emissiveMap: T.billboards, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.6 });
-      case 'props': return lit(S({ vertexColors: true, roughness: 0.7, metalness: 0.1 }));
+      case 'props': return lit(S({ vertexColors: true, roughness: 0.7, metalness: 0.1 }), { foliage: 'trees' });
       case 'lampBulb': return B({ color: 0xffc070, toneMapped: false });
       case 'signalBulb': return B({ toneMapped: false });
       case 'lampHalo': return new THREE.PointsMaterial({ map: T.glow, color: 0xff9a40, size: 9, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
@@ -144,9 +146,10 @@ export class StylizedMaterials {
   update(night) {
     const c = (k) => this.cache.get(k);
     const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
-    if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.85) * sk;
+    if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.55) * sk;
     if (c('billboard')) c('billboard').emissiveIntensity = night * 0.6;
     c('neon')?.color.setScalar((0.35 + night * 1.4) * nk);
+    c('neonSign')?.color.setScalar((0.28 + night * 1.6) * nk);
     c('lampBulb')?.color.setRGB(1, 0.7, 0.4).multiplyScalar(0.25 + night * 2.2);
     if (c('lampHalo')) c('lampHalo').opacity = night * 0.35;
     c('subwayGlobe')?.color.setRGB(0.4, 1, 0.55).multiplyScalar(0.4 + night * 1.5);

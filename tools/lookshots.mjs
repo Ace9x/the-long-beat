@@ -9,7 +9,7 @@ for (const q of (process.env.QUAL || 'low,high').split(',')) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('console', m => { if (m.type() === 'error') errs.push(q + ' ' + m.text()); });
   page.on('pageerror', e => errs.push(q + ' pageerror: ' + e.message));
-  await page.goto(base + '?quality=' + q);
+  await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(base + '?quality=' + q));
   await page.waitForFunction(() => window.__dbg && window.__game.frames > 1, null, { timeout: 300000 });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${out}${q}_1_title.png` });

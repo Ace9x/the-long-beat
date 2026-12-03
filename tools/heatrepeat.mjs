@@ -7,7 +7,7 @@ let fails = 0;
 for (let i = 0; i < N; i++) {
   const page = await browser.newPage({ viewport: { width: 400, height: 240 } });
   const errs = []; page.on('pageerror', e => errs.push(e.message));
-  await page.goto(base);
+  await page.goto((u => u + (u.includes('?') ? '&' : '?') + 'map=grid')(base));
   await page.waitForFunction(() => window.__dbg, null, { timeout: 180000 });
   const r = await page.evaluate((seed) => {
     const g = __game, D = __dbg; g.manual = true; g.render = () => {};
