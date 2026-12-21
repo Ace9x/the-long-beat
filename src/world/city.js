@@ -143,7 +143,7 @@ export class City {
     this.PG = {
       lamp: P.lampPole(), tpole: P.trafficPole(), shead: P.signalHead(), hydrant: P.hydrant(), phone: P.payphone(), callbox: P.callBox(),
       trash: P.trashCan(), news: P.newsBox(), mail: P.mailBox(), bags: P.bagPile(), tree: P.tree(), stack: P.steamStack(),
-      bench: P.bench(), wtower: P.waterTower(), subway: P.subwayEntrance(), manhole: P.manhole(),
+      bench: P.bench(), meter: P.parkingMeter(), litter: P.litter(), wtower: P.waterTower(), subway: P.subwayEntrance(), manhole: P.manhole(),
       bulb: new THREE.BoxGeometry(0.7, 0.06, 0.32), sbulb: new THREE.SphereGeometry(0.12, 6, 4), globe: new THREE.SphereGeometry(0.2, 8, 6),
     };
   }

@@ -482,9 +482,11 @@ function smoke() {
 }
 // vertical neon blade signs (8 cells across): dark enamel box, glowing tube letters with a halo; the material
 // multiplies by the night factor so letters read unlit by day and blaze (and bloom) after dark
-export const NEON_WORDS = [['LIQUORS', '#ff3a3a'], ['BAR', '#ff4fd8'], ['PAWN', '#3ae0ff'], ['HOTEL', '#ff5a2a'], ['DELI', '#7aff6a'], ['DISCO', '#c06aff'], ['RECORDS', '#ffd23a'], ['BODEGA', '#3aff9a']];
+export const NEON_WORDS = [['LIQUORS', '#ff3a3a'], ['BAR', '#ff4fd8'], ['PAWN', '#3ae0ff'], ['HOTEL', '#ff5a2a'], ['DELI', '#7aff6a'], ['DISCO', '#c06aff'], ['RECORDS', '#ffd23a'], ['BODEGA', '#3aff9a'],
+  ['PIZZA', '#ff6a2a'], ['LOUNGE', '#ff3ab0'], ['CHINESE', '#ff2a2a'], ['JEWELRY', '#6ad8ff'], ['CAFE', '#ffb03a'], ['POOL', '#3aff6a'], ['SHOES', '#ff4a8a'], ['GRILL', '#ffd84a']];
+export const NEON_N = NEON_WORDS.length;
 function neonSigns() {
-  const W = 128, H = 512, [c, g] = canvas(W * 8, H);
+  const W = 128, H = 512, [c, g] = canvas(W * NEON_WORDS.length, H);
   NEON_WORDS.forEach(([w, col], i) => {
     const x0 = i * W;
     g.fillStyle = '#120e10'; g.fillRect(x0, 0, W, H);
@@ -547,6 +549,120 @@ export function eraSignage(era) {
   return _eraSign[era];
 }
 
+
+// ---------------- modelled storefronts (src/world/osmworld.js) ----------------
+// Fictional period businesses: [name, sub-line, bg, fg, interior type, lit box sign?]
+// interior types: 0 grocery shelves, 1 liquor, 2 pizza/diner counter, 3 clothing racks, 4 barber/salon, 5 electronics/TV, 6 laundromat, 7 bar/lounge
+export const SHOP_SIGNS = [
+  ["ROSARIO'S PIZZERIA", 'SLICES • HEROES • CALZONES', '#b5121b', '#fff3c4', 2, 1], ['LA CANDELA', 'GROCERY • BODEGA', '#f5d01f', '#c4161c', 0, 1], ['KINGS DISCOUNT', 'EVERYTHING MUST GO', '#1d3f8a', '#ffe36b', 3, 0],
+  ['ATLANTIC LIQUORS', 'WINES & SPIRITS', '#13294b', '#ff4f6d', 1, 1], ['DELUXE CLEANERS', 'TAILORING • ONE HOUR', '#e8e4d8', '#1d4f91', 3, 0], ['SUPREME SHOES', 'MEN • WOMEN • CHILDREN', '#2a2a2a', '#f6d23a', 3, 1],
+  ['MI TIERRA', 'MEAT • GROCERY • CERVEZA', '#1d6b3a', '#fff', 0, 1], ['ACE PAWN & LOAN', 'WE BUY GOLD', '#5a3d12', '#ffd27a', 5, 1], ['CARIBE RECORDS', 'SALSA • MERENGUE • DISCO', '#200d3d', '#ff5fd2', 5, 1],
+  ['EL BOHIO', 'RESTAURANT • COMIDA CRIOLLA', '#8a1a10', '#ffe08a', 2, 1], ['FAMOUS FISH FRY', 'SHRIMP • WHITING • CHIPS', '#0b4a8a', '#fff', 2, 1], ['LUCKY STAR', 'CHINESE KITCHEN • TAKE OUT', '#a3121b', '#ffd400', 2, 1],
+  ['PITKIN HARDWARE', 'PAINT • KEYS • PLUMBING', '#0f3b6b', '#fff', 0, 0], ['SUNRISE BAKERY', 'BREAD • CAKES • PASTELITOS', '#f2c6a0', '#7a2a10', 2, 0], ['NEW HOPE PHARMACY', 'PRESCRIPTIONS', '#ffffff', '#1a5a2a', 0, 1],
+  ['TOWN CHECK CASHING', 'MONEY ORDERS • FOOD STAMPS', '#f2c230', '#1a1a1a', 5, 1], ['EMPIRE FURNITURE', 'EASY CREDIT • NO MONEY DOWN', '#7a1a1a', '#fff', 3, 0], ['MODERN BRIDAL', 'GOWNS • TUXEDO RENTAL', '#f2e8f0', '#8a1650', 3, 0],
+  ['STAR TV REPAIR', 'RCA • ZENITH • SONY', '#2a2a2a', '#ffb347', 5, 0], ["JOE'S BARBER SHOP", 'HAIRCUTS • SHAVES', '#d8e4ee', '#b01818', 4, 0], ['QUISQUEYA TRAVEL', 'SANTO DOMINGO • SAN JUAN', '#1a6aa8', '#ffe36b', 5, 0],
+  ['LIBERTY OPTICAL', 'EYES EXAMINED', '#e8e8e0', '#0a3a6a', 5, 0], ['GOLD CHAIN JEWELERS', '14K • 18K • LAYAWAY', '#111', '#e8c040', 5, 1], ["SAM'S MEAT MARKET", 'PORK • CHICKEN • BEEF', '#a81010', '#fff', 0, 0],
+  ['BROADWAY DISCOUNT', 'CLOTHING • LINENS', '#3a1a5a', '#ffe36b', 3, 0], ['CUCHIFRITOS', 'ALCAPURRIAS • MORCILLA', '#f0d020', '#b01010', 2, 1], ['WING HING', 'KITCHEN • CHOW MEIN', '#c4161c', '#ffe08a', 2, 1],
+  ["THE HOLLOW BAR & GRILL", 'COCKTAILS • DANCING', '#2b0c0c', '#ff3b3b', 7, 1], ['CALLOWAY LOUNGE', 'LIVE MUSIC FRI • SAT', '#120024', '#ff6ad8', 7, 1], ['ESPERANZA BOTANICA', 'VELAS • HIERBAS', '#5a1a7a', '#ffe36b', 0, 0],
+  ['FULTON FASHIONS', 'LADIES • JUNIORS', '#e84a8a', '#fff', 3, 1], ['KICKS & MORE', 'SNEAKERS • SWEATS', '#111', '#3ae0ff', 3, 1], ['RIVERA AUTO PARTS', 'MUFFLERS • BRAKES', '#1a1a1a', '#ff8a1a', 0, 0],
+  ['EXPRESS LAUNDROMAT', 'WASH • DRY • FOLD', '#d7e4ea', '#1d4f91', 6, 1], ['MAMA LUCIA', 'ITALIAN RESTAURANT', '#1d5a2a', '#fff3c4', 2, 1], ['DOMINO SOCIAL CLUB', 'MEMBERS ONLY', '#1a1a2a', '#ffd23a', 7, 0],
+  ['LA PRIMERA', 'PANADERIA • REPOSTERIA', '#f6e8b0', '#a01a1a', 2, 0], ['CITY LINE FURNITURE', 'BEDROOM • LIVING ROOM', '#0a2a5a', '#fff', 3, 0], ["ALBERTO'S SHOE REPAIR", 'HATS CLEANED', '#3b3b3b', '#f6f6f6', 4, 0],
+  ["KAY'S BEAUTY SALON", 'PERMS • RELAXERS • NAILS', '#f2a6c8', '#6a1040', 4, 1], ['SUPER 99 CENTS', 'NOTHING OVER 99¢', '#ff2a2a', '#ffe000', 0, 1], ['GAMEROOM', 'PAC • GALAGA • PINBALL', '#060624', '#4ff0ff', 5, 1],
+  ['DISCO FEVER', 'RECORDS • TAPES • 12"', '#1a0030', '#ff2bd6', 5, 1], ['PLAZA VARIETY', 'TOYS • GIFTS • CARDS', '#ffd23a', '#1a3a8a', 0, 0], ['UNIVERSAL ELECTRONICS', 'STEREO • VCR • RADIO', '#111', '#5fd3ff', 5, 1],
+  ['NEW LOTS MARKET', 'SUPERMARKET', '#c4161c', '#fff', 0, 1], ['TROPICAL ICES', 'COCO • MANGO • CHERRY', '#2ab0c0', '#fff', 2, 0], ["CHARLIE'S CANDY STORE", 'NEWSPAPERS • EGG CREAMS', '#f2f2e8', '#1a5a1a', 0, 0],
+  ['HOT BAGELS', 'OPEN 24 HOURS', '#7a3a10', '#ffe08a', 2, 1], ["MIKE'S HERO SHOP", 'COLD CUTS • SALADS', '#1a5a1a', '#ffe36b', 2, 0], ['VIDEO WORLD', 'BETA • VHS • RENTALS', '#002b6b', '#ffcc00', 5, 1],
+  ['BARGAIN TOWN', 'CLOSEOUTS', '#ff8a1a', '#1a1a1a', 3, 0], ['STAR LIQUORS', 'COLD BEER', '#0a1a3a', '#ffd23a', 1, 1], ['JUSTICE BAIL BONDS', '24 HRS • SE HABLA ESPAÑOL', '#f2f2f2', '#1a1a1a', 5, 0],
+  ['ORTIZ INSURANCE', 'AUTO • HOME • NOTARY', '#e8e8e0', '#1a3a7a', 5, 0], ['DR. LEVINE D.D.S.', 'DENTIST', '#f4f4f0', '#1a3a6a', 5, 0], ['NUMBER 1 CHINESE', 'FREE DELIVERY', '#ffd400', '#c4161c', 2, 1],
+  ['ROYAL PALACE', 'BILLIARDS • 2ND FL', '#0a3a1a', '#7aff6a', 7, 1], ['FANTASIA FABRICS', 'REMNANTS • NOTIONS', '#8a3a8a', '#fff', 3, 0], ['GOLDEN HANGER', 'MENSWEAR • SUITS', '#1a1a1a', '#e8c040', 3, 0],
+  ['NEW YORK FRIED CHICKEN', 'BUCKETS • BISCUITS', '#c4161c', '#fff', 2, 1], ['LUIGI SHOE STORE', 'ITALIAN LEATHER', '#3a2416', '#f6e3c0', 3, 0], ['SUNSHINE LAUNDRY', 'COIN OP', '#ffe36b', '#1d4f91', 6, 0],
+  ['EL CONQUISTADOR', 'BAR • RESTAURANT', '#3a0a0a', '#ffd23a', 7, 1],
+];
+export const SIGN_COLS = 4, SIGN_ROWS = 16;
+function shopSigns() { // 4 x 16 painted / box signs, 256 x 64 each; emissive marks back-lit box signs
+  const cw = 256, ch = 64, [c, g] = canvasK(cw * SIGN_COLS, ch * SIGN_ROWS), [mc, m] = canvasK(cw * SIGN_COLS, ch * SIGN_ROWS);
+  m.fillStyle = '#000'; m.fillRect(0, 0, cw * SIGN_COLS, ch * SIGN_ROWS);
+  g.textAlign = m.textAlign = 'center'; g.textBaseline = m.textBaseline = 'middle';
+  SHOP_SIGNS.forEach(([name, sub, bg, fg, , lit], i) => {
+    const x0 = (i % SIGN_COLS) * cw, y0 = Math.floor(i / SIGN_COLS) * ch;
+    const gr = g.createLinearGradient(0, y0, 0, y0 + ch); gr.addColorStop(0, shade(bg, 0.12)); gr.addColorStop(1, shade(bg, -0.2));
+    g.fillStyle = gr; g.fillRect(x0, y0, cw, ch);
+    g.strokeStyle = shade(fg, -0.15); g.lineWidth = 2; g.strokeRect(x0 + 3, y0 + 3, cw - 6, ch - 6);
+    let fs = 30; g.font = `700 ${fs}px Oswald, Impact, sans-serif`; while (g.measureText(name).width > cw - 22 && fs > 14) { fs--; g.font = `700 ${fs}px Oswald, Impact, sans-serif`; }
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillText(name, x0 + cw / 2 + 1.5, y0 + 24 + 1.5);
+    g.fillStyle = fg; g.fillText(name, x0 + cw / 2, y0 + 24);
+    g.font = '600 11px Oswald, sans-serif'; g.fillStyle = shade(fg, -0.05); g.fillText(sub, x0 + cw / 2, y0 + 50);
+    if (R() < 0.5) { g.fillStyle = 'rgba(30,20,10,0.25)'; for (let k = 0; k < 6; k++) g.fillRect(x0 + rr(0, cw), y0 + rr(ch * 0.6, ch), rr(2, 6), rr(4, 14)); } // rust/grime
+    if (lit) { m.fillStyle = shade(bg, -0.1); m.fillRect(x0, y0, cw, ch); m.font = `700 ${fs}px Oswald, Impact, sans-serif`; m.fillStyle = fg; m.fillText(name, x0 + cw / 2, y0 + 24); m.font = '600 11px Oswald, sans-serif'; m.fillText(sub, x0 + cw / 2, y0 + 50); }
+    else { m.fillStyle = 'rgba(255,220,170,0.08)'; m.fillRect(x0, y0, cw, ch); }
+  });
+  return { map: tex(c, true, false), emis: tex(mc, true, false) };
+}
+function goods(g, x, y, w, h, sat = 45, lmin = 25, lmax = 60, minW = 2, maxW = 5) { for (let px = x; px < x + w - 2; px += rr(minW, maxW) + 0.6) { const hh = rr(h * 0.45, h * 0.95); g.fillStyle = `hsl(${rr(0, 360) | 0},${rr(15, sat) | 0}%,${rr(lmin, lmax) | 0}%)`; g.fillRect(px, y + h - hh, rr(minW, maxW), hh); } }
+function interiors() { // 4 x 2 back-wall paintings (256 x 256): shop interiors seen through the glass
+  const S = 256, [c, g] = canvasK(S * 4, S * 2);
+  for (let t = 0; t < 8; t++) {
+    const x0 = (t % 4) * S, y0 = Math.floor(t / 4) * S;
+    const wall = ['#d8d0b8', '#2a2018', '#e8dcc0', '#c8c0b8', '#d8e4e8', '#3a3a40', '#e0e8ec', '#3a1a18'][t];
+    const wg = g.createLinearGradient(0, y0, 0, y0 + S); wg.addColorStop(0, shade(wall, 0.15)); wg.addColorStop(1, shade(wall, -0.25)); g.fillStyle = wg; g.fillRect(x0, y0, S, S);
+    g.fillStyle = 'rgba(255,250,225,0.9)'; for (let k = 0; k < 3; k++) g.fillRect(x0 + 20 + k * 80, y0 + 6, 56, 4); // fluorescent tubes
+    if (t === 0 || t === 1) { // shelving
+      for (let row = 0; row < 6; row++) { const ry = y0 + 24 + row * 30; g.fillStyle = t ? '#3a2a1a' : '#8a8a84'; g.fillRect(x0 + 6, ry + 26, S - 12, 3); goods(g, x0 + 8, ry + 2, S - 16, 24, t ? 70 : 55, t ? 20 : 30, t ? 55 : 65, t ? 2 : 3, t ? 3.5 : 7); }
+      g.fillStyle = t ? '#4a3018' : '#9a9a90'; g.fillRect(x0, y0 + 196, S, 60); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x0, y0 + 196, S, 3); // counter
+      g.fillStyle = '#d8d0c0'; g.fillRect(x0 + 150, y0 + 176, 40, 22); g.fillStyle = '#222'; g.fillRect(x0 + 154, y0 + 180, 32, 10); // register
+      goods(g, x0 + 10, y0 + 176, 120, 20, 70, 35, 65, 4, 8);
+    } else if (t === 2 || t === 7) { // counter, menu board, stools / bar with bottles + mirror
+      if (t === 2) { g.fillStyle = '#1a1a1a'; g.fillRect(x0 + 20, y0 + 22, S - 40, 70); g.fillStyle = '#fff6d0'; g.font = '700 9px Oswald, sans-serif'; for (let k = 0; k < 12; k++) g.fillRect(x0 + 28 + (k % 3) * 70, y0 + 30 + ((k / 3) | 0) * 15, rr(30, 55), 4);
+        g.fillStyle = '#c8c8c0'; g.fillRect(x0 + 10, y0 + 110, S - 20, 40); g.fillStyle = '#b87a3a'; for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(x0 + 40 + k * 56, y0 + 125, 22, 8, 0, 0, 7); g.fill(); } }
+      else { g.fillStyle = 'rgba(200,210,230,0.35)'; g.fillRect(x0 + 16, y0 + 30, S - 32, 70); for (let row = 0; row < 3; row++) { g.fillStyle = '#2a1a10'; g.fillRect(x0 + 16, y0 + 56 + row * 24, S - 32, 2); goods(g, x0 + 18, y0 + 36 + row * 24, S - 36, 20, 80, 30, 60, 2, 4); }
+        g.fillStyle = '#ff3ab0'; g.globalAlpha = 0.8; g.font = '700 20px Bungee, sans-serif'; g.fillText ? g.fillText('', 0, 0) : 0; g.globalAlpha = 1; }
+      g.fillStyle = t === 2 ? '#8a2a1a' : '#4a2a14'; g.fillRect(x0, y0 + 160, S, 96); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(x0, y0 + 160, S, 4);
+      for (let k = 0; k < 5; k++) { g.fillStyle = '#c0c0c8'; g.fillRect(x0 + 24 + k * 48, y0 + 200, 3, 56); g.fillStyle = t === 2 ? '#c4161c' : '#2a1a3a'; g.beginPath(); g.ellipse(x0 + 25 + k * 48, y0 + 198, 14, 5, 0, 0, 7); g.fill(); }
+    } else if (t === 3) { // clothing racks + mannequins
+      for (let r2 = 0; r2 < 2; r2++) { const ry = y0 + 40 + r2 * 90; g.fillStyle = '#888'; g.fillRect(x0 + 10, ry, S - 20, 3); for (let px = x0 + 14; px < x0 + S - 16; px += rr(6, 10)) { g.fillStyle = `hsl(${rr(0, 360) | 0},${rr(30, 70) | 0}%,${rr(25, 60) | 0}%)`; g.fillRect(px, ry + 3, rr(6, 9), rr(40, 70)); } }
+      for (const mx of [60, 196]) { g.fillStyle = '#e8dcd0'; g.beginPath(); g.arc(x0 + mx, y0 + 150, 10, 0, 7); g.fill(); g.fillStyle = `hsl(${rr(0, 360) | 0},60%,45%)`; g.fillRect(x0 + mx - 16, y0 + 160, 32, 60); g.fillStyle = '#2a2a3a'; g.fillRect(x0 + mx - 12, y0 + 220, 24, 36); }
+    } else if (t === 4) { // barber/salon: mirrors, chairs, pole
+      g.fillStyle = 'rgba(200,220,235,0.6)'; for (let k = 0; k < 3; k++) g.fillRect(x0 + 16 + k * 80, y0 + 40, 64, 80);
+      g.fillStyle = '#e8e0d0'; g.fillRect(x0, y0 + 124, S, 10);
+      for (let k = 0; k < 3; k++) { g.fillStyle = '#8a1a1a'; g.fillRect(x0 + 26 + k * 80, y0 + 150, 44, 50); g.fillStyle = '#c0c0c8'; g.fillRect(x0 + 44 + k * 80, y0 + 200, 8, 40); }
+      g.fillStyle = '#b8b0a0'; for (let k = 0; k < 8; k++) g.fillRect(x0 + k * 32, y0 + 240, 16, 16);
+    } else if (t === 5) { // electronics / pawn: glass cases, TVs, stereo stacks, guitars
+      for (let k = 0; k < 6; k++) { const tx = x0 + 14 + (k % 3) * 80, ty = y0 + 26 + ((k / 3) | 0) * 62; g.fillStyle = '#2a2622'; g.fillRect(tx, ty, 66, 52); g.fillStyle = `hsl(${rr(180, 260) | 0},40%,${rr(30, 60) | 0}%)`; g.fillRect(tx + 6, ty + 6, 44, 36); g.fillStyle = '#888'; g.fillRect(tx + 54, ty + 10, 6, 6); }
+      g.fillStyle = 'rgba(190,210,220,0.45)'; g.fillRect(x0 + 6, y0 + 170, S - 12, 50); g.fillStyle = '#d8c060'; for (let k = 0; k < 20; k++) g.fillRect(x0 + rr(12, S - 20), y0 + rr(180, 210), rr(4, 10), 3);
+      g.fillStyle = '#3a2a1a'; g.fillRect(x0, y0 + 220, S, 36);
+    } else if (t === 6) { // laundromat: rows of machines
+      for (let k = 0; k < 5; k++) { const mx = x0 + 8 + k * 50; g.fillStyle = '#e8ecee'; g.fillRect(mx, y0 + 120, 44, 110); g.fillStyle = '#2a3a4a'; g.beginPath(); g.arc(mx + 22, y0 + 160, 15, 0, 7); g.fill(); g.fillStyle = 'rgba(160,200,230,0.6)'; g.beginPath(); g.arc(mx + 22, y0 + 160, 11, 0, 7); g.fill(); g.fillStyle = '#c8ccd0'; g.fillRect(mx, y0 + 40, 44, 74); g.fillStyle = '#2a2a2a'; g.beginPath(); g.arc(mx + 22, y0 + 76, 13, 0, 7); g.fill(); }
+      g.fillStyle = '#8a8a80'; g.fillRect(x0, y0 + 232, S, 24);
+    }
+    // floor + vignette for depth
+    const fv = g.createLinearGradient(0, y0 + S * 0.6, 0, y0 + S); fv.addColorStop(0, 'rgba(0,0,0,0)'); fv.addColorStop(1, 'rgba(0,0,0,0.45)'); g.fillStyle = fv; g.fillRect(x0, y0, S, S);
+    const sv = g.createLinearGradient(x0, 0, x0 + S, 0); sv.addColorStop(0, 'rgba(0,0,0,0.35)'); sv.addColorStop(0.15, 'rgba(0,0,0,0)'); sv.addColorStop(0.85, 'rgba(0,0,0,0)'); sv.addColorStop(1, 'rgba(0,0,0,0.35)'); g.fillStyle = sv; g.fillRect(x0, y0, S, S);
+  }
+  return tex(c, true, false);
+}
+function gates() { // 4 roll-down security gates (256 x 256): corrugated steel, rust, tags, padlock
+  const S = 256, [c, g] = canvasK(S * 4, S);
+  for (let k = 0; k < 4; k++) {
+    const x0 = k * S, base = ['#9a9c9c', '#8a8c8a', '#a8a49a', '#7a7e80'][k];
+    const gg = g.createLinearGradient(0, 0, 0, S); gg.addColorStop(0, shade(base, 0.1)); gg.addColorStop(1, shade(base, -0.2)); g.fillStyle = gg; g.fillRect(x0, 0, S, S);
+    for (let y = 0; y < S; y += 5) { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x0, y, S, 1.6); g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(x0, y + 2, S, 1); }
+    g.fillStyle = 'rgba(90,50,20,0.3)'; for (let r2 = 0; r2 < 10; r2++) g.fillRect(x0 + rr(0, S), rr(0, S - 40), rr(2, 6), rr(10, 50));
+    graffitiTag(g, x0 + 14, 30 + rr(0, 30), S - 28, 150);
+    if (R() < 0.6) graffitiTag(g, x0 + rr(10, 120), rr(140, 180), 110, 60);
+    g.fillStyle = '#3a3a3a'; g.fillRect(x0, S - 10, S, 10); g.fillStyle = '#c9a227'; g.fillRect(x0 + S / 2 - 7, S - 22, 14, 12);
+  }
+  return tex(c, true, false);
+}
+export const WIN_NEON = [['OPEN', '#ff2a3a'], ['LOTTO', '#3ae0ff'], ['COLD BEER', '#ffd23a'], ['24 HRS', '#ff4fd8'], ['CHECKS CASHED', '#7aff6a'], ['PIZZA', '#ff8a2a'], ['ICE COLD', '#3a9aff'], ['OPEN', '#ff4fd8']];
+function windowNeon() { // 1 x 8 small neon window signs (256 x 64)
+  const W = 256, H = 64, [c, g] = canvas(W, H * 8);
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H * 8); g.textAlign = 'center'; g.textBaseline = 'middle';
+  WIN_NEON.forEach(([w, col], i) => {
+    const y = i * H + H / 2; g.font = `${w.length > 8 ? 26 : 36}px Bungee, Impact, sans-serif`;
+    g.strokeStyle = col; g.lineWidth = 3; g.shadowColor = col; g.shadowBlur = 14; g.strokeRect(10, i * H + 8, W - 20, H - 16);
+    g.fillStyle = col; g.fillText(w, W / 2, y); g.shadowBlur = 0; g.fillStyle = '#fff4f0'; g.globalAlpha = 0.6; g.fillText(w, W / 2, y); g.globalAlpha = 1;
+  });
+  return tex(c, false, false);
+}
 export function buildTextures(seed = 1985) {
   R = mulberry32(seed);
   const T = {};
@@ -565,6 +681,7 @@ export function buildTextures(seed = 1985) {
   T.smoke = smoke();
   T.billboards = billboards();
   T.neonSigns = neonSigns();
+  T.shopSigns = shopSigns(); T.interiors = interiors(); T.gates = gates(); T.winNeon = windowNeon();
   T.taxiSign = textTex(['TAXI'], 128, 32, '#f6e7a0', '#222', 'bold 24px Oswald, sans-serif');
   T.policeDoor = textTex(['POLICE'], 256, 64, '#f2f2f2', '#173a8a', '700 40px Oswald, sans-serif');
   T.marquee = textTex(['KUNG FU', 'TRIPLE FEATURE'], 256, 128, '#f6efd0', '#111', '700 34px Oswald, sans-serif');

@@ -9,6 +9,7 @@ import { City, GB, STYLE_FLOOR, STOREFRONT_H, streetFaceDetail } from './city.js
 import { mat } from '../render/registry.js';
 import { setLampGrid } from '../render/citylight.js';
 import { mulberry32, hash2, rand, dampAngle } from '../core/util.js';
+import { SHOP_SIGNS, SIGN_COLS, SIGN_ROWS, NEON_N, WIN_NEON } from './textures.js';
 
 const TILE = 200, CELL = 20, LAMP_CELL = 20;
 const COMM = new Set(['primary', 'secondary', 'tertiary', 'primary_link']);
@@ -56,6 +57,80 @@ export async function loadMap(name, base = document.baseURI) {
   return r.json();
 }
 
+
+// OSM shop kind (old 16-cell code from tools/build-osm.mjs) -> fitting SHOP_SIGNS entries
+const SIGN_FOR = { 0: [1, 6, 23, 45, 47, 43, 29], 1: [0, 34, 48], 2: [3, 52], 3: [7, 22], 4: [15, 53, 54], 5: [27, 28, 63], 6: [38, 61, 5], 7: [11, 26, 56], 8: [8, 42], 9: [41, 57], 10: [9, 10, 13, 25, 36, 46, 49, 60], 11: [12, 32], 12: [35, 57], 13: [18, 44, 50], 14: [1, 6, 40], 15: [33, 62] };
+const FRAME_COLS = [[0.16, 0.2, 0.17], [0.28, 0.12, 0.1], [0.14, 0.15, 0.2], [0.32, 0.26, 0.18], [0.1, 0.1, 0.1], [0.42, 0.38, 0.32], [0.18, 0.24, 0.3]];
+const AWN_COLS = [[0.55, 0.08, 0.07], [0.08, 0.32, 0.14], [0.1, 0.14, 0.38], [0.6, 0.42, 0.08], [0.12, 0.12, 0.12], [0.5, 0.1, 0.3], [0.85, 0.82, 0.74]];
+// One modelled shopfront on facade edge e between t0..t1 (metres along the edge). Outward normal n = (-dz, dx).
+function shopfront(gb, tr, e, t0, t1, sign, R, H) {
+  const SH = STOREFRONT_H, nx = -e.dz, nz = e.dx, D = 2.4; // interior depth
+  const P = (t, o) => [e.ax + e.dx * t + nx * o, e.az + e.dz * t + nz * o];
+  const wallAt = (g, ta, tb, o, y0, y1, u0, u1, v0, v1, col = [1, 1, 1]) => { const [ax, az] = P(ta, o), [bx, bz] = P(tb, o); g.wall(ax, az, bx, bz, y0, y1, u0, u1, v0, v1, col); };
+  const S = SHOP_SIGNS[sign], itype = S[4], fc = FRAME_COLS[Math.floor(R() * FRAME_COLS.length)];
+  const gated = R() < 0.2;
+  const pw = 0.32, g0 = t0 + pw, g1 = t1 - pw;
+  // pilasters + cornice band + sign backing
+  tr.obox(e.ax, e.az, e.dx, e.dz, t0, t0 + pw, -0.02, 0.2, 0, SH - 0.9, fc);
+  tr.obox(e.ax, e.az, e.dx, e.dz, t1 - pw, t1, -0.02, 0.2, 0, SH - 0.9, fc);
+  tr.obox(e.ax, e.az, e.dx, e.dz, t0 + 0.12, t0 + pw - 0.08, 0.2, 0.26, 0.1, SH - 1.0, [fc[0] * 1.4, fc[1] * 1.4, fc[2] * 1.4]); // fluting highlight
+  tr.obox(e.ax, e.az, e.dx, e.dz, t1 - pw + 0.08, t1 - 0.12, 0.2, 0.26, 0.1, SH - 1.0, [fc[0] * 1.4, fc[1] * 1.4, fc[2] * 1.4]);
+  tr.obox(e.ax, e.az, e.dx, e.dz, t0, t1, -0.02, 0.16, SH - 1.08, SH - 0.08, [0.12, 0.11, 0.1]);
+  tr.obox(e.ax, e.az, e.dx, e.dz, t0 - 0.05, t1 + 0.05, -0.02, 0.3, SH - 0.08, SH + 0.12, fc); // cornice over the sign
+  // sign band
+  const cu = (sign % SIGN_COLS) / SIGN_COLS, cv = 1 - (Math.floor(sign / SIGN_COLS) + 1) / SIGN_ROWS;
+  wallAt(gb('shopSign'), t0 + 0.08, t1 - 0.08, 0.165, SH - 1.0, SH - 0.16, cu + 0.001, cu + 1 / SIGN_COLS - 0.001, cv + 0.002, cv + 1 / SIGN_ROWS - 0.002);
+  const top = SH - 1.1;
+  if (gated) { // roll-down gate, housing box above it
+    const gc = Math.floor(R() * 4) / 4;
+    wallAt(gb('gate'), g0, g1, 0.04, 0, top - 0.3, gc, gc + 0.25, 0, 1);
+    tr.obox(e.ax, e.az, e.dx, e.dz, g0, g1, -0.02, 0.32, top - 0.32, top, [0.38, 0.38, 0.36]);
+    tr.obox(e.ax, e.az, e.dx, e.dz, g0, g0 + 0.08, 0, 0.1, 0, top - 0.3, [0.25, 0.25, 0.24]); tr.obox(e.ax, e.az, e.dx, e.dz, g1 - 0.08, g1, 0, 0.1, 0, top - 0.3, [0.25, 0.25, 0.24]);
+    wallAt(tr, g0, g1, -0.3, 0, top, 0, 1, 0, 1, [0.1, 0.09, 0.08]); // behind the gate (no void)
+    return;
+  }
+  // interior box: back wall painting + side walls + lit ceiling + floor
+  const iu = (itype % 4) / 4, iv = 1 - (Math.floor(itype / 4) + 1) / 2, IU = 0.25, IV = 0.5;
+  const ig = gb('interior');
+  wallAt(ig, g0, g1, -D, 0, top, iu + 0.002, iu + IU - 0.002, iv + 0.004, iv + IV * 0.97);
+  { const [ax, az] = P(g0, 0), [bx, bz] = P(g0, -D); ig.wall(ax, az, bx, bz, 0, top, iu + 0.004, iu + 0.03, iv + 0.004, iv + IV * 0.97, [0.8, 0.8, 0.8]); }
+  { const [ax, az] = P(g1, -D), [bx, bz] = P(g1, 0); ig.wall(ax, az, bx, bz, 0, top, iu + IU - 0.03, iu + IU - 0.004, iv + 0.004, iv + IV * 0.97, [0.8, 0.8, 0.8]); }
+  { const a = P(g0, 0), b = P(g1, 0), c = P(g1, -D), d = P(g0, -D), v = iv + IV * 0.985;
+    ig.quad([a[0], top, a[1]], [d[0], top, d[1]], [c[0], top, c[1]], [b[0], top, b[1]], [0, -1, 0], [iu + 0.02, v, iu + 0.02, v - 0.006, iu + IU - 0.02, v - 0.006, iu + IU - 0.02, v], [1, 1, 1]);
+    tr.quad([a[0], 0.02, a[1]], [b[0], 0.02, b[1]], [c[0], 0.02, c[1]], [d[0], 0.02, d[1]], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [0.32, 0.29, 0.26]); }
+  // display counter / window display just inside the glass
+  tr.obox(e.ax, e.az, e.dx, e.dz, g0 + 0.1, g1 - 0.1, -0.75, -0.2, 0, 0.62, [0.3, 0.24, 0.18]);
+  // bulkhead (kick plate), transom bar, mullions, door
+  tr.obox(e.ax, e.az, e.dx, e.dz, g0, g1, -0.12, 0.06, 0, 0.55, [fc[0] * 0.8, fc[1] * 0.8, fc[2] * 0.8]);
+  tr.obox(e.ax, e.az, e.dx, e.dz, g0, g1, -0.12, 0.05, top - 0.12, top, fc);
+  tr.obox(e.ax, e.az, e.dx, e.dz, g0, g1, -0.12, 0.04, top - 0.75, top - 0.68, fc); // transom bar
+  const doorLeft = R() < 0.5, dw = Math.min(1.1, (g1 - g0) * 0.3), d0 = doorLeft ? g0 + 0.15 : g1 - 0.15 - dw, d1 = d0 + dw;
+  for (const t of [d0 - 0.05, d1]) tr.obox(e.ax, e.az, e.dx, e.dz, t, t + 0.06, -0.14, 0.04, 0, top - 0.68, fc);
+  const mids = Math.max(1, Math.round((g1 - g0 - dw) / 2.4));
+  const w0 = doorLeft ? d1 + 0.05 : g0, w1 = doorLeft ? g1 : d0 - 0.05;
+  for (let m = 1; m < mids; m++) { const t = w0 + (w1 - w0) * m / mids; tr.obox(e.ax, e.az, e.dx, e.dz, t - 0.03, t + 0.03, -0.14, 0.03, 0.55, top - 0.68, fc); }
+  tr.obox(e.ax, e.az, e.dx, e.dz, d0 + 0.05, d1 - 0.05, -0.1, -0.06, 0.95, 1.0, [0.7, 0.68, 0.6]); // push bar
+  // glass (one sheet, slightly in front of the mullions' back)
+  wallAt(gb('glass'), g0, g1, -0.05, 0.55, top - 0.12, 0, 1, 0, 1);
+  wallAt(gb('glass'), d0, d1, -0.05, 0.02, 0.55, 0, 1, 0, 1);
+  // window neon hanging behind the glass
+  if (R() < 0.6) {
+    const wn = Math.floor(R() * WIN_NEON.length), ww = 1.1, t = w0 + 0.3 + R() * Math.max(0.1, w1 - w0 - ww - 0.6), y = 1.6 + R() * 0.8;
+    wallAt(gb('winNeon'), t, t + ww, -0.12, y, y + ww * 0.25, 0, 1, 1 - (wn + 1) / 8 + 0.002, 1 - wn / 8 - 0.002);
+  }
+  // awning below the sign band (striped by alternating shades)
+  if (R() < 0.55) {
+    const ac = AWN_COLS[Math.floor(R() * AWN_COLS.length)], out = 1.2 + R() * 0.4, ya = top - 0.05, yb = top - 0.85;
+    const strip = Math.max(1, Math.round((t1 - t0) / 0.5));
+    for (let k2 = 0; k2 < strip; k2++) {
+      const ta = t0 + (t1 - t0) * k2 / strip, tb = t0 + (t1 - t0) * (k2 + 1) / strip, col = k2 % 2 && R() < 0.9 ? [ac[0] * 0.45 + 0.45, ac[1] * 0.45 + 0.43, ac[2] * 0.45 + 0.4] : ac;
+      const A = P(ta, 0), B2 = P(tb, 0), C2 = P(tb, out), D2 = P(ta, out);
+      tr.quad([D2[0], yb, D2[1]], [C2[0], yb, C2[1]], [B2[0], ya, B2[1]], [A[0], ya, A[1]], [nx * 0.6, 0.8, nz * 0.6], [0, 0, 1, 0, 1, 1, 0, 1], col);
+      tr.quad([D2[0], yb - 0.32, D2[1]], [C2[0], yb - 0.32, C2[1]], [C2[0], yb, C2[1]], [D2[0], yb, D2[1]], [nx, 0, nz], [0, 0, 1, 0, 1, 1, 0, 1], col);
+    }
+    for (const t of [t0, t1]) { const A = P(t, 0), C2 = P(t, out); const dir = t === t0 ? -1 : 1; tr.quad(...(dir < 0 ? [[C2[0], yb - 0.32, C2[1]], [A[0], ya - 0.32, A[1]], [A[0], ya, A[1]], [C2[0], yb, C2[1]]] : [[A[0], ya - 0.32, A[1]], [C2[0], yb - 0.32, C2[1]], [C2[0], yb, C2[1]], [A[0], ya, A[1]]]), [e.dx * dir, 0, e.dz * dir], [0, 0, 1, 0, 1, 1, 0, 1], [ac[0] * 0.7, ac[1] * 0.7, ac[2] * 0.7]); }
+  }
+}
 export class OSMWorld extends City {
   constructor(scene, T, map) {
     super(scene, T, { custom: true });
@@ -66,7 +141,7 @@ export class OSMWorld extends City {
     this.segGrid = new Grid(B.x0, B.z0, W, D, CELL);
     this.bGrid = new Grid(B.x0, B.z0, W, D, CELL);
     this._tmp = []; this._tmp2 = [];
-    this.stats = { streetEdges: 0, storeEdges: 0 }; this.neonSpots = [];
+    this.stats = { streetEdges: 0, storeEdges: 0 }; this.neonSpots = []; this.storeCells = [];
     this.prepRoads(); this.prepBuildings(); this.prepShops();
     this.findJunctions();
     // tiles
@@ -189,7 +264,8 @@ export class OSMWorld extends City {
     const style = this.styleFor(b, R), f = this.T.facades[style] || this.T.facades.tenement;
     const H = Math.min(140, Math.max(style === 'warehouse' ? 3.4 : 4, b.h));
     const gb = tile.gb, fg = gb('f_' + style), p = b.p, n = p.length;
-    const tint = 0.82 + R() * 0.3, col = [tint * (0.97 + R() * 0.06), tint, tint * (0.95 + R() * 0.08)];
+    const BR = [[1.08, 0.86, 0.78], [0.95, 0.78, 0.7], [1.12, 1.0, 0.86], [0.86, 0.8, 0.76], [1.0, 0.94, 0.9], [1.15, 0.92, 0.8], [0.78, 0.7, 0.66], [1.05, 1.02, 0.98]];
+    const br = BR[Math.floor(R() * BR.length)], tint = 0.8 + R() * 0.32, col = [tint * br[0], tint * br[1], tint * br[2]]; // varied brick / paint colours
     const ub = Math.floor(R() * 40), vb = Math.floor(R() * 20);
     // classify edges: which face a street, which get storefronts
     const edges = [];
@@ -234,33 +310,29 @@ export class OSMWorld extends City {
       tr.obox(e.ax, e.az, e.dx, e.dz, 0, e.len, -0.25, big ? ov : 0.06, H - 0.1, H + (big ? 0.35 : 0.2), pc);
       if (style !== 'warehouse') tr.obox(e.ax, e.az, e.dx, e.dz, 0, e.len, -0.25, 0, H + 0.3, H + 0.9, pc);
     }
-    // storefronts
+    // storefronts: modelled shopfronts (pilasters, sign band, bulkhead, recessed glass over a lit interior box, door,
+    // roll-down gates, awnings, window neon). Signs come from SHOP_SIGNS (fictional period businesses).
     if (storeAny) {
-      const sg = gb('store');
+      const used = new Set();
       for (const e of edges) {
         if (!e.store) { if (e.len > 0.05) gb('trim').wall(e.ax, e.az, e.bx, e.bz, 0, STOREFRONT_H, 0, 1, 0, 1, [0.3, 0.27, 0.25]); continue; }
-        const k = Math.max(1, Math.round(e.len / 7.5));
+        const k = Math.max(1, Math.round(e.len / (5.5 + R() * 2.5)));
+        const nx = -e.dz, nz = e.dx;
         for (let q = 0; q < k; q++) {
-          const t0 = q / k * e.len, t1 = (q + 1) / k * e.len;
-          const ax = e.ax + e.dx * t0, az = e.az + e.dz * t0, bx = e.ax + e.dx * t1, bz = e.az + e.dz * t1;
-          const mx = (ax + bx) / 2 - e.dz * 2, mz = (az + bz) / 2 + e.dx * 2;
+          const t0 = q / k * e.len, t1 = (q + 1) / k * e.len, w = t1 - t0;
+          const mx = e.ax + e.dx * (t0 + t1) / 2 + nx * 2, mz = e.az + e.dz * (t0 + t1) / 2 + nz * 2;
           const shop = this.nearShop(mx, mz, 14);
-          let cell; if (shop && !shop.used) { cell = shop.cell; shop.used = true; } else cell = GENERIC_CELLS[Math.floor(R() * GENERIC_CELLS.length)];
-          const cu = (cell % 4) / 4, cv = 1 - (Math.floor(cell / 4) + 1) / 4;
-          sg.wall(ax, az, bx, bz, 0, STOREFRONT_H, cu + 0.002, cu + 0.248, cv + 0.002, cv + 0.248, [1, 1, 1]);
-          if (R() < 0.68) {
-            const nx = e.dz * -1, nz = e.dx, ac = AWN[cell] || AWN_ANY[Math.floor(R() * 4)];
-            const ox = nx * 1.3, oz = nz * 1.3, y1 = STOREFRONT_H - 0.6, y2 = STOREFRONT_H - 1.5;
-            tr.quad([ax + ox, y2, az + oz], [bx + ox, y2, bz + oz], [bx, y1, bz], [ax, y1, az], [nx * 0.6, 0.8, nz * 0.6], [0, 0, 1, 0, 1, 1, 0, 1], ac);
-            tr.quad([ax + ox, y2 - 0.4, az + oz], [bx + ox, y2 - 0.4, bz + oz], [bx + ox, y2, bz + oz], [ax + ox, y2, az + oz], [nx, 0, nz], [0, 0, 1, 0, 1, 1, 0, 1], ac);
-            tr.quad([bx + ox, y2 - 0.4, bz + oz], [ax + ox, y2 - 0.4, az + oz], [ax + ox, y2, az + oz], [bx + ox, y2, bz + oz], [-nx, 0, -nz], [0, 0, 1, 0, 1, 1, 0, 1], [ac[0] * 0.6, ac[1] * 0.6, ac[2] * 0.6]);
-          }
+          let sign;
+          if (shop && !shop.used) { shop.used = true; const l = SIGN_FOR[shop.cell] || [0]; sign = l[Math.floor(R() * l.length)]; }
+          else { do sign = Math.floor(R() * SHOP_SIGNS.length); while (used.has(sign) && R() < 0.9); }
+          used.add(sign);
+          this.storeCells.push({ sign, x: mx, z: mz });
+          shopfront(gb, tr, e, t0, t1, sign, R, H);
         }
-        tr.obox(e.ax, e.az, e.dx, e.dz, 0, e.len, 0, 0.22, STOREFRONT_H - 0.25, STOREFRONT_H + 0.15, [0.25, 0.22, 0.2]);
         // vertical neon blade signs sticking out over the sidewalk
-        if (H > 4.5 && e.len > 5) for (let t = 1.5 + R() * 3; t < e.len - 2; t += 9 + R() * 10) {
-          if (R() > 0.5) continue;
-          const cell = Math.floor(R() * 8), u0 = cell / 8 + 0.002, u1 = (cell + 1) / 8 - 0.002, y0 = STOREFRONT_H + 0.5, y1 = Math.min(Math.max(H - 0.4, y0 + 2.4), y0 + 3.4 + R() * 1.6);
+        if (H > 4.5 && e.len > 4) for (let t = 1.2 + R() * 2.5; t < e.len - 1.5; t += 5 + R() * 7) {
+          if (R() > 0.8) continue;
+          const cell = Math.floor(R() * NEON_N), u0 = cell / NEON_N + 0.001, u1 = (cell + 1) / NEON_N - 0.001, y0 = STOREFRONT_H + 0.5, y1 = Math.min(Math.max(H - 0.4, y0 + 2.4), y0 + 3.4 + R() * 1.6);
           const px = e.ax + e.dx * t, pz = e.az + e.dz * t, nx = -e.dz, nz = e.dx, o0 = 0.35, o1 = 1.35;
           gb('neonSign').quad([px + nx * o0, y0, pz + nz * o0], [px + nx * o1, y0, pz + nz * o1], [px + nx * o1, y1, pz + nz * o1], [px + nx * o0, y1, pz + nz * o0], [e.dx, 0, e.dz], [u0, 0, u1, 0, u1, 1, u0, 1], [1, 1, 1]);
           tr.obox(e.ax, e.az, e.dx, e.dz, t - 0.09, t - 0.03, o0 - 0.05, o1 + 0.05, y0 - 0.05, y1 + 0.05, [0.08, 0.07, 0.07]);
@@ -431,7 +503,7 @@ export class OSMWorld extends City {
       const R = mulberry32(r.id % 100003);
       for (const s of r.segs) {
         if (s.len < 6) continue;
-        for (let q = 3 + R() * 6; q < s.len - 3; q += 7 + R() * 8) {
+        for (let q = 2 + R() * 4; q < s.len - 3; q += (r.comm ? 3.5 + R() * 4 : 7 + R() * 8)) {
           const side = R() < 0.5 ? -1 : 1, roll = R();
           if (r.comm) {
             if (roll < 0.14) { const [x, z, nx, nz] = spot(s, q, side, 0.7); if (free(x, z)) { tileOf(x, z).add('hydrant', x, y, z, R() * 6); this.hydrants.push({ x, z, nx: -nx, nz: -nz, open: R() < 0.3 }); } }
@@ -453,6 +525,12 @@ export class OSMWorld extends City {
             else if (roll < 0.86) { const [x, z] = spot(s, q, side, 0.9); if (free(x, z)) tileOf(x, z).add('trash', x, y, z); }
           }
         }
+        // dense commercial clutter: parking meters along the curb, litter on both sidewalks
+        if (r.comm) for (const side of [-1, 1]) {
+          for (let q = 2 + R() * 3; q < s.len - 2; q += 5.5 + R() * 2) { if (R() < 0.35) continue; const [x, z, nx, nz] = spot(s, q, side, 0.45); if (free(x, z)) tileOf(x, z).add('meter', x, y, z, Math.atan2(-nx, -nz)); }
+        }
+        for (let q = 2 + R() * 6; q < s.len - 2; q += (r.comm ? 6 : 12) + R() * 8) { const side = R() < 0.5 ? -1 : 1, [x, z] = spot(s, q, side, 1.2 + R() * 3); if (free(x, z)) tileOf(x, z).add('litter', x, y + 0.002, z, R() * 6, 0.8 + R() * 0.6); }
+        if (R() < 0.5) { const q = s.len * R(), o = (R() - 0.5) * s.hw * 1.6; const x = s.ax + s.dx * q - s.dz * o, z = s.az + s.dz * q + s.dx * o; if (this.roadDepth(x, z) > 0.5) tileOf(x, z).add('litter', x, 0.002, z, R() * 6, 0.7); }
         // manholes with steam on the bigger streets
         if (r.hw >= 4.5 && R() < Math.min(0.6, s.len / 120)) {
           const q = s.len * (0.3 + R() * 0.4), o = (R() - 0.5) * s.hw;

@@ -4,8 +4,8 @@ export const DEFAULTS = { quality: 'high', rain: 'auto', tod: 'auto', weather: '
 // Lean presets for integrated GPUs / 4 GB machines (Intel UHD 610 class). Graphics-only keys; the rest stay at DEFAULTS.
 export const QUALITY_PRESETS = {
   low:    { quality: 'low', ao: false, shadowRes: 1024, postFX: false, bloom: false, grain: false, shadows: false, renderScale: 0.65, drawDist: 280, traffic: 0.55, peds: 0.5 },
-  medium: { quality: 'medium', ao: false, shadowRes: 1024, postFX: true,  bloom: true, grain: false, shadows: true, renderScale: 0.85, drawDist: 400, traffic: 0.8,  peds: 0.8 },
-  high:   { quality: 'high', ao: true, shadowRes: 2048, postFX: true,  bloom: true,  grain: true,  shadows: true,  renderScale: 1,    drawDist: 520, traffic: 1,    peds: 1 },
+  medium: { quality: 'medium', ao: false, shadowRes: 1024, postFX: true,  bloom: true, grain: false, shadows: true, renderScale: 0.85, drawDist: 400, traffic: 1.0,  peds: 1.1 },
+  high:   { quality: 'high', ao: true, shadowRes: 4096, postFX: true,  bloom: true,  grain: true,  shadows: true,  renderScale: 1,    drawDist: 520, traffic: 1.3,  peds: 1.4 },
 };
 
 export function isLowEndGPU() {

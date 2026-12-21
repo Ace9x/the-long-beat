@@ -6,17 +6,18 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.06 }, uVignette: { value: 0.35 },
     uLift: { value: new THREE.Vector3(0.02, 0.025, 0.04) }, uGain: { value: new THREE.Vector3(1.05, 1.0, 0.92) },
     uSat: { value: 0.88 }, uContrast: { value: 1.08 }, uChroma: { value: 0.0 }, uLetterbox: { value: 0 }, uFlash: { value: 0 },
-    uRes: { value: new THREE.Vector2(1280, 720) },
+    uRes: { value: new THREE.Vector2(1280, 720) }, uNight: { value: 0 },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVignette, uSat, uContrast, uChroma, uLetterbox, uFlash;
+    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uVignette, uSat, uContrast, uChroma, uLetterbox, uFlash, uNight;
     uniform vec3 uLift, uGain; uniform vec2 uRes; varying vec2 vUv;
     float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime * 7.13) * 43758.5453); }
     void main(){
@@ -27,8 +28,11 @@ const GradeShader = {
         c = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
       } else c = texture2D(tDiffuse, uv).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(l), c, uSat);
-      c = (c - 0.5) * uContrast + 0.5;
+      c = mix(vec3(l), c, uSat + uNight * 0.28);
+      c = (c - 0.5) * (uContrast + uNight * 0.12) + 0.5;
+      // night split-tone: shadows sink to blue-black, lit areas stay warm
+      float sh = 1.0 - smoothstep(0.02, 0.38, l);
+      c = mix(c, c * vec3(0.62, 0.78, 1.25) + vec3(0.0, 0.004, 0.018), uNight * sh * 0.85);
       c = c * uGain + uLift * (1.0 - c);
       float v = smoothstep(0.85, 0.25, length((uv - 0.5) * vec2(1.25, 1.0)));
       c *= mix(1.0 - uVignette, 1.0, v);
@@ -54,6 +58,10 @@ export class Post {
     this.size = s.clone();
     this.bloom = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), 0.5, 0.55, 0.82);
     this.composer.addPass(this.bloom);
+    this.blur = new AfterimagePass(0); this.blur.enabled = false;
+    // true frame blend (not the stock max() trail): out = mix(new, previous, damp)
+    this.blur.compFsMaterial.fragmentShader = 'uniform float damp; uniform sampler2D tOld; uniform sampler2D tNew; varying vec2 vUv; void main(){ gl_FragColor = mix(texture2D(tNew, vUv), texture2D(tOld, vUv), damp); }';
+    this.blur.compFsMaterial.needsUpdate = true; this.composer.addPass(this.blur); // speed motion blur (frame blend, like the PS2 era)
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
@@ -89,8 +97,17 @@ export class Post {
     u.uTime.value += dt;
     u.uGrain.value = this.grainOn ? this.baseGrain * (1 + night * 0.6) : 0;
     this.bloom.enabled = this.bloomOn;
-    this.bloom.strength = 0.22 + night * 0.3;
-    this.bloom.threshold = 0.88 + night * 0.04;
+    this.bloom.strength = 0.24 + night * 0.38;
+    this.bloom.threshold = 0.9 - night * 0.06;
+    this.bloom.radius = 0.5 + night * 0.15;
+    u.uNight.value = night;
+    // speed blur: ramps in only after sustained speed, history dropped on camera cuts (respawn/teleport)
+    const mb = this.motionBlur || 0, cp = this.camera.position;
+    const cut = this._camPrev ? this._camPrev.distanceToSquared(cp) > 36 : true;
+    (this._camPrev ||= cp.clone()).copy(cp);
+    this.blurFrames = mb > 0.02 && !cut ? (this.blurFrames || 0) + 1 : 0;
+    this.blur.enabled = this.blurFrames > 0;
+    this.blur.uniforms.damp.value = this.blurFrames > 1 ? Math.min(0.3, mb) * Math.min(1, (this.blurFrames - 1) / 12) : 0;
     this.composer.render(dt);
   }
 }

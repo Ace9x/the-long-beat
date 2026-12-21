@@ -28,8 +28,9 @@ let UMB = null;
 function addUmbrella(p) {
   if (!UMB) {
     UMB = [[0.02, 0.02, 0.025], [0.02, 0.02, 0.025], [0.35, 0.05, 0.05], [0.05, 0.08, 0.22], [0.5, 0.42, 0.12]].map(c => {
-      const can = new THREE.ConeGeometry(0.58, 0.26, 10, 1, true); can.translate(0, 2.02, 0);
-      const sh = new THREE.CylinderGeometry(0.012, 0.012, 0.95, 4); sh.translate(0, 1.55, 0);
+      // origin = the hand: shaft up from the grip, canopy ~1.15 m above it, J-hook below
+      const can = new THREE.ConeGeometry(0.58, 0.26, 10, 1, true); can.translate(0, 1.2, 0);
+      const sh = new THREE.CylinderGeometry(0.012, 0.012, 1.25, 4); sh.translate(0, 0.5, 0);
       const g = mergeGeometries([can.toNonIndexed(), sh.toNonIndexed()]);
       const n = g.attributes.position.count, col = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) col.set(i < can.toNonIndexed().attributes.position.count ? c : [0.1, 0.08, 0.06], i * 3);
@@ -38,7 +39,7 @@ function addUmbrella(p) {
     });
   }
   const m = new THREE.Mesh(UMB[Math.floor(Math.random() * UMB.length)], mat('trim'));
-  m.position.set(0.18, 0, 0.05); m.rotation.z = -0.08; m.castShadow = false;
+  m.position.set(0.18, 0.95, 0.12); m.castShadow = false;
   p.human.root.add(m); p.umbrella = m;
 }
 
@@ -76,7 +77,7 @@ export class Crowd {
   constructor(game) {
     this.game = game; this.peds = []; this.density = 1; this.spawnT = 0;
   }
-  get target() { return Math.round(80 * this.density * (this.game.env ? this.game.env.pedScale : 1)); }
+  get target() { return Math.round((L.MAP ? 95 : 80) * this.density * (this.game.env ? this.game.env.pedScale : 1)); }
   spawnCiv(x, z, nav) {
     const look = randomLook('civ'); this.game.env?.dress(look); // season clothes, umbrella in the rain
     const p = new Ped(this.game, look, 'civ');
@@ -108,8 +109,11 @@ export class Crowd {
       const s = this.randomSidewalkSpot(P.x, P.z, initial ? 6 : 60, initial ? 85 : 105);
       if (s && (initial || !g.inView(s.x, s.z, 1.5) || Math.hypot(s.x - P.x, s.z - P.z) > 100)) this.spawnCiv(s.x, s.z, s.nav);
     }
+    const hv = this._hv || (this._hv = new THREE.Vector3());
     for (let k = this.peds.length - 1; k >= 0; k--) {
       const p = this.peds[k];
+      if (p.umbrella) { const hb = p.human.bones?.hand, root = p.human.root; // keep the grip in the right hand, shaft upright
+        if (hb && root.visible) { root.updateMatrixWorld(); hb.getWorldPosition(hv); root.worldToLocal(hv); p.umbrella.position.set(hv.x, Math.max(hv.y, 0.85) + 0.02, hv.z); } }
       const d = Math.hypot(p.x - P.x, p.z - P.z);
       if (d > 135 && !p.flags.keep) { g.removePed(p); this.peds.splice(k, 1); continue; }
     }

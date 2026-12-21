@@ -26,7 +26,7 @@ export class MapTraffic {
     }
     return null;
   }
-  get target() { return Math.round(22 * this.density); }
+  get target() { return Math.round(30 * this.density); }
   spawn(px, pz, rmin, rmax, forceType = null) {
     const W = this.w, g = this.game;
     for (let k = 0; k < 10; k++) {
@@ -55,7 +55,7 @@ export class MapTraffic {
       this.spawn(P.x, P.z, initial ? 25 : 120, initial ? 180 : 220);
     }
     this.parkT -= dt;
-    if (this.parkT <= 0 && this.parked.length < Math.round(16 * this.density)) { this.parkT = 0.2; this.park(P.x, P.z, g.time < 2 || g.respawnBurst > 0 ? 8 : 90, 150); }
+    if (this.parkT <= 0 && this.parked.length < Math.round(26 * this.density)) { this.parkT = 0.2; this.park(P.x, P.z, g.time < 2 || g.respawnBurst > 0 ? 8 : 90, 150); }
     for (let k = this.parked.length - 1; k >= 0; k--) {
       const c = this.parked[k];
       if (c.removed || c.driver === 'player' || c.keep) { this.parked.splice(k, 1); continue; }

@@ -101,6 +101,8 @@ export class StylizedLook {
     const q = this.g.settings.quality, wet = WET.value;
     if (q !== 'low' && this.g.settings.reflections !== false) { this.refl ||= new PlanarReflection(this.renderer); this.refl.render(this.g.scene, this.g.camera, wet, q === 'high' ? 1 : 2); }
     else REFL.on.value = 0;
+    const car = this.g.player?.car; // speed blur while driving fast (Medium/High)
+    this.post.motionBlur = q !== 'low' && car ? Math.max(0, Math.min(1, (car.speed - 14) / 26)) * 0.55 : 0;
     this.post.render(dt, this.sky.night);
   }
 }

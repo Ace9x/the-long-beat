@@ -232,12 +232,12 @@ export class Player {
     if (this.car) {
       const c = this.car;
       if (this.camIdle > 1.2 && c.speed > 3) this.camYaw = dampAngle(this.camYaw, c.h + Math.PI + (c.fwdSpeed < -1 ? Math.PI : 0), 3, dt);
-      if (this.camIdle > 1.2) this.camPitch = damp(this.camPitch, 0.18, 2, dt);
-      pivot = new THREE.Vector3(c.x, 1.7, c.z); dist = 7.8 + Math.min(4, c.speed * 0.08); fov += Math.min(14, c.speed * 0.3);
-      height = 0.6;
+      if (this.camIdle > 1.2) this.camPitch = damp(this.camPitch, 0.1, 2, dt);
+      pivot = new THREE.Vector3(c.x, 1.45, c.z); dist = 6.6 + Math.min(3.5, c.speed * 0.08); fov += Math.min(12, c.speed * 0.28);
+      height = 0.35;
     } else {
       pivot = new THREE.Vector3(this.pos.x, this.pos.y + 1.55, this.pos.z);
-      dist = this.aiming ? 1.9 : 4.0; side = this.aiming ? 0.55 : 0.32; if (this.aiming) fov -= 14;
+      dist = this.aiming ? 1.9 : 3.7; side = this.aiming ? 0.55 : 0.18; if (this.aiming) fov -= 14;
       if (this.speed > 6) fov += 4;
     }
     this.fov = damp(this.fov, fov, 6, dt);

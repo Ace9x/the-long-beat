@@ -32,7 +32,8 @@ export class Menus {
     const t = document.createElement('div'); t.id = 'title'; t.className = 'screen';
     t.innerHTML = `<h1>THE LONG BEAT</h1><h2>NEW YORK · <span id="tera">${game.era}</span></h2>
       <div class="eras">${[1975, 1985, 1995].map(e => `<button data-era="${e}" class="${e === game.era ? 'sel' : ''}">${e}</button>`).join('')}</div>
-      ${game.mapMode ? `<div><button class="go" id="go-free">▶ WALK THE BEAT: EAST NEW YORK <small>real streets</small></button></div>
+      ${game.mapMode ? `<div><button class="go" id="go-ch1">▶ CHAPTER 1: FIRST TOUR <small>January 1975 · Seven-Four</small></button></div>
+      <div><button class="go" id="go-free">▶ WALK THE BEAT: EAST NEW YORK <small>real streets</small></button></div>
       <div><button class="go" id="go-story" style="font-size:15px">STORY: BUY AND BUST <small>Midtown map</small></button> <button class="go" id="go-numbers" style="font-size:15px">NUMBERS BANK <small>Midtown map</small></button></div>`
       : `<div><button class="go" id="go-story">▶ STORY: BUY AND BUST <small>1985</small></button> <button class="go" id="go-numbers">▶ NUMBERS BANK <small>1975</small></button> <button class="go" id="go-free" style="font-size:18px">FREE PATROL</button> <button class="go" id="go-map" style="font-size:15px">REAL MAP: EAST NEW YORK</button></div>`}
       <div class="keys">WASD move · Mouse look · Shift sprint · RMB aim · LMB shoot/punch · Q badge · F car · E cuff/frisk · Esc pause<br>
@@ -44,7 +45,8 @@ export class Menus {
     t.querySelector('#go-story').onclick = () => game.mapMode ? goMap('grid', 'buybust') : this.start(true, 'buybust');
     t.querySelector('#go-numbers').onclick = () => game.mapMode ? goMap('grid', 'numbers') : this.start(true, 'numbers');
     t.querySelector('#go-map')?.addEventListener('click', () => goMap('eny'));
-    t.querySelector('#go-free').onclick = () => this.start(false);
+    t.querySelector('#go-free').onclick = () => this.start(false, game.mapMode ? 'beat' : undefined);
+    t.querySelector('#go-ch1')?.addEventListener('click', () => this.start(true, 'firsttour'));
     t.style.display = 'flex';
     this.title = t;
     const p = document.createElement('div'); p.id = 'pause'; p.className = 'screen';
@@ -58,7 +60,7 @@ export class Menus {
     g.started = true; g.paused = false; g.input.wantLock = true;
     { try { g.renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch (e) { void e; } }
     g.player.camPos.copy(g.camera.position);
-    if (g.mapMode) { g.hud.radio('CENTRAL', 'Officer Quiñones, you are 10-8 in the 75. Sgt. Mulcahy has the beat with you on Pitkin.', 'info'); g.mission.start(); }
+    if (g.mapMode) { g.hud.radio('CENTRAL', 'Officer Quiñones, you are 10-8 in the Seven-Four. Sgt. Mulcahy has the beat with you on Pitkin.', 'info'); g.mission.start(id === 'firsttour' ? 'firsttour' : undefined); }
     else if (story) g.mission.start(id);
     else { g.hud.radio('CENTRAL', 'Detective Quiñones, you are 10-8 in Midtown North. Mulcahy wants you at 9th and 45th when you can.', 'info'); g.mission.toBuy?.(); }
   }
@@ -73,7 +75,7 @@ export class Menus {
     const slider = (k, label, min, max, step) => `<label>${label}<input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${s[k]}"></label>`;
     const check = (k, label) => `<label>${label}<input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''}></label>`;
     this.pause.innerHTML = `<div class="menu"><h1>PAUSED</h1>
-      <div><button id="resume">RESUME</button><button id="restart">RESTART ${g.mapMode ? 'BEAT' : 'MISSION'}</button><button id="m-numbers">PLAY: NUMBERS BANK '75${g.mapMode ? ' (MIDTOWN)' : ''}</button><button id="m-buybust">PLAY: BUY AND BUST '85${g.mapMode ? ' (MIDTOWN)' : ''}</button><button id="m-map">${g.mapMode ? 'MIDTOWN GRID MAP' : 'REAL MAP: EAST NEW YORK'}</button>
+      <div><button id="resume">RESUME</button><button id="restart">RESTART ${g.mapMode ? 'BEAT' : 'MISSION'}</button>${g.mapMode ? '<button id="m-ch1">PLAY: CHAPTER 1 FIRST TOUR 1975</button>' : ''}<button id="m-numbers">PLAY: NUMBERS BANK '75${g.mapMode ? ' (MIDTOWN)' : ''}</button><button id="m-buybust">PLAY: BUY AND BUST '85${g.mapMode ? ' (MIDTOWN)' : ''}</button><button id="m-map">${g.mapMode ? 'MIDTOWN GRID MAP' : 'REAL MAP: EAST NEW YORK'}</button>
       ${[1975, 1985, 1995].map(e => `<button data-era="${e}" style="${e === g.era ? 'background:#ffcf6a;color:#111' : ''}">${e}</button>`).join('')}</div>
       <div class="cols">
         <div class="col"><h3>CONTROLS</h3><table>${CONTROLS.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
@@ -95,6 +97,7 @@ export class Menus {
         </div></div></div>`;
     const P = this.pause;
     P.querySelector('#resume').onclick = () => this.togglePause();
+    const ch1 = P.querySelector('#m-ch1'); if (ch1) ch1.onclick = () => { this.togglePause(); g.police.clear(null); g.mission.start('firsttour'); };
     P.querySelector('#restart').onclick = () => { this.togglePause(); g.police.clear(null); g.mission.start(); };
     for (const id of ['numbers', 'buybust']) P.querySelector('#m-' + id).onclick = () => { if (g.mapMode) return goMap('grid', id); this.togglePause(); g.police.clear(null); g.mission.start(id); };
     P.querySelector('#m-map').onclick = () => goMap(g.mapMode ? 'grid' : 'eny');

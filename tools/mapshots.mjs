@@ -29,6 +29,14 @@ for (const q of (process.env.QUAL || 'high').split(',')) {
       // put the patrol car at the curb just ahead of the player
       const near = W.nearSeg(x + dx * 9, z + dz * 9, 30, q => q.road === l.road); if (near) { const q = near.q, ox = x + dx * 9 - q.x, oz = z + dz * 9 - q.z, d = Math.hypot(ox, oz) || 1; c.x = q.x + ox / d * (hw - 1.3); c.z = q.z + oz / d * (hw - 1.3); c.h = h; c.vx = c.vz = 0; } }
   }, [process.env.STREET || 'Pitkin Ave', +(process.env.S || 300), +(process.env.SIDE || 0)]);
+  if (process.env.DRIVE) console.log('drive', await page.evaluate(() => { // in the patrol car, moving down the nearest lane at speed
+    const g = __game, W = g.city, P = g.player.pos, c = g.myCar; if (!c) return 'nocar';
+    let best = null, bd = 1e9; for (const l of W.carLanes) { if (l.len < 60) continue; for (let s = 5; s < l.len - 40; s += 10) { const [x, z] = W.lanePt(l, s), d = Math.hypot(x - P.x, z - P.z); if (d < bd) { bd = d; best = [l, s]; } } }
+    const [l, s] = best, [x, z, dx, dz] = W.lanePt(l, s), h = Math.atan2(dx, dz);
+    g.enterCar(c); c.mode = 'physics'; c.setPose(x, z, h); c.vx = dx * 13; c.vz = dz * 13; g.player.camYaw = h + Math.PI; g.player.camPitch = 0.1;
+    __dbg.key('KeyW'); return [l.road.label, Math.round(bd)];
+  }));
+  if (process.env.NOBLUR) await page.evaluate(`__game.look.post.render = ((f) => function (dt, n) { this.motionBlur = 0; return f.call(this, dt, n); })(__game.look.post.render)`);
   if (process.env.NOREFL) await page.evaluate(`__game.settings.reflections = false`);
   if (process.env.RUN) await page.evaluate(`__dbg.key('KeyW'); __dbg.key('ShiftLeft'); __dbg.step(25)`);
   if (process.env.SEASON) await page.evaluate(`__dbg.season('${process.env.SEASON}')`);

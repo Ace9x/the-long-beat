@@ -8,6 +8,7 @@ import { City } from '../world/city.js';
 import { OSMWorld, loadMap } from '../world/osmworld.js';
 import { MapTraffic } from '../ai/maptraffic.js';
 import { MapBeat } from './beat.js';
+import { MapDirector } from './firsttour.js';
 import { Train } from '../world/train.js';
 import { createLook } from '../render/look.js';
 import { Input } from '../core/input.js';
@@ -89,7 +90,7 @@ export class Game {
     this.police = new Police(this);
     this.crimes = this.mapMode ? { active: [], update() {} } : new Crimes(this); // dispatch calls need the grid (not ported yet)
     this.cutscene = new Cutscene(this);
-    this.mission = this.mapMode ? new MapBeat(this, this.city) : new Missions(this);
+    this.mission = this.mapMode ? new MapDirector(this, this.city) : new Missions(this);
     this.menus = new Menus(this);
     // the player's unmarked car (a brown Fury-style detective sedan) parked at the curb
     this.headlight = new THREE.SpotLight(0xfff0d0, 0, 60, 0.5, 0.5, 1.2); this.scene.add(this.headlight); this.scene.add(this.headlight.target);
@@ -306,6 +307,7 @@ export class Game {
     const P = this.player;
     if (this.choiceActive) return null;
     if (P.car) return null;
+    const wi = this.mission.worldInteraction?.(); if (wi) return wi; // story objects (e.g. the hydrant Cadillac)
     let best = null, bd = 2.2;
     for (const p of this.nearPeds(P.pos.x, P.pos.z, 3)) {
       if (p.dead || p.flags.cuffed || p.removed) continue;

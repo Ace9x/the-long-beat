@@ -3,6 +3,7 @@
 // Animation: AnimationMixer clips mapped from our anim names, with fallbacks; aiming is a rig-agnostic
 // arm override applied after the mixer; death/down without a clip tips the model over procedurally.
 import * as THREE from 'three';
+import { useEnv } from '../render/photo.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mat, adoptMaterial } from '../render/registry.js';
 import { models } from '../render/models.js';
@@ -46,8 +47,10 @@ export class GltfHuman {
         const pal = o.material?.userData?.cells ? paletteMaterial(o.material, tint, look) : null;
         if (pal) { o.material = adoptMaterial(pal); o.material.userData.noSnow = true; return; }
         const f = tint[o.material?.name] || tint[o.name];
-        o.material = adoptMaterial(o.material, f && look?.[f] ? { tint: look[f] } : undefined);
-        if (o.material && !Array.isArray(o.material)) o.material.userData.noSnow = true; // no snow caps on people
+        let tc = f && look?.[f] ? look[f] : undefined;
+        if (tc && entry.smooth === false) tc = '#' + new THREE.Color(tc).lerp(new THREE.Color(1, 1, 1), 0.55).getHexString(); // textured cast: tint lightly, keep the cloth texture's own colours
+        o.material = adoptMaterial(o.material, tc ? { tint: tc } : undefined);
+        if (o.material && !Array.isArray(o.material)) { o.material.userData.noSnow = true; if (entry.smooth === false && o.material.isMeshStandardMaterial) useEnv(o.material, 1.0); } // no snow caps on people; image-based fill light on the textured cast
       }
     });
     const find = (n) => n && (inst.getObjectByName(n) || inst.getObjectByName(n.replace(/[:\s]/g, '')));
