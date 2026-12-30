@@ -8,6 +8,7 @@ export class HUD {
   constructor(game) {
     this.g = game;
     const h = $('hud');
+    h.classList.add('boot');
     h.innerHTML = `
       <div id="hurt"></div><div id="markers"></div>
       <div id="loc"><div class="name"></div><div class="sub"></div></div><div id="radio"></div>
@@ -28,11 +29,12 @@ export class HUD {
       <div id="letterbox" class="always"></div>
       <div id="cut" class="always"><div class="title"></div><div class="stitle"></div><div class="type"></div><div class="skip">[SPACE] SKIP</div></div>`;
     this.mini = h.querySelector('#mini canvas').getContext('2d');
+    h.querySelector('#cut')?.addEventListener('pointerup', () => { if (this.g.cutscene.active) this.g.input.pressed.add('Space'); });
     this.msgs = []; this.marks = new Map(); this.miniT = 0; this.slowT = 0;
   }
   radio(who, text, kind = 'info') {
     const el = document.createElement('div'); el.className = 'msg panel ' + kind;
-    el.innerHTML = `<span class="who">📻 ${who}</span><span class="txt"></span>`;
+    el.innerHTML = `<span class="who">${who}</span><span class="txt"></span>`;
     const box = $('radio'); box.prepend(el);
     const t = el.querySelector('.txt'); let i = 0;
     const tick = () => { t.textContent = text.slice(0, i += 2); if (i < text.length + 2) setTimeout(tick, 16); };
@@ -50,7 +52,10 @@ export class HUD {
   choice(text, opts) {
     const el = $('choice');
     if (!text) { el.style.display = 'none'; return; }
-    el.innerHTML = `<p>${text}</p>` + opts.map(o => `<div><kbd>${o.key}</kbd>${o.text}</div>`).join('');
+    el.innerHTML = `<p>${text}</p>` + opts.map(o => `<button type="button" data-choice="${o.key}"><kbd>${o.key}</kbd>${o.text}</button>`).join('');
+    el.querySelectorAll('[data-choice]').forEach(btn => {
+      btn.onclick = () => this.g.input.pressed.add('Key' + btn.dataset.choice);
+    });
     el.style.display = 'block';
   }
   update(dt) {
