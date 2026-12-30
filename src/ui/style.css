@@ -257,7 +257,7 @@ button { -webkit-tap-highlight-color: transparent; }
 
 #cut { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; z-index: 6; pointer-events: auto; }
 #cut .title { font: clamp(36px, 8vw, 64px) Bungee, sans-serif; color: var(--amber-hot); letter-spacing: .06em; text-shadow: 3px 3px 0 #000; }
-#cut .stitle { font: 20px 'Special Elite', serif; letter-spacing: .08em; }
+#cut .stitle { font: 20px 'Special Elite', serif; letter-spacing: .08em; text-align: center; }
 #cut .type { position: absolute; bottom: 15vh; width: min(66%, 720px); font: 24px 'Special Elite', serif; text-align: center; }
 #cut .skip { position: absolute; bottom: calc(3vh + var(--safe-b)); right: 3vw; font: 14px Oswald, sans-serif; letter-spacing: .08em; opacity: .8; }
 
@@ -511,6 +511,8 @@ body.touch-play .touch-pause { top: calc(12px + var(--safe-t)); }
   #sub { width: calc(100vw - 28px); font-size: 18px; bottom: calc(168px + var(--safe-b)); }
   #choice { bottom: 28vh; }
   #cut .type { width: calc(100vw - 28px); font-size: 20px; }
+  #cut .title { max-width: calc(100vw - 32px); padding: 0 16px; text-align: center; }
+  #cut .stitle { max-width: calc(100vw - 32px); padding: 0 16px; text-align: center; font-size: 16px; letter-spacing: .04em; }
 }
 
 @media (max-width: 430px) {

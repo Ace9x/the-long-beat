@@ -9,6 +9,12 @@ const CONTROLS = [
   ['Q', 'Flash badge & shout · siren / Kojak light in car'], ['E (hold)', 'Cuff · frisk · talk · voucher'], ['G', 'Alt choice (pocket / intimidate / take the pad)'],
   ['F', 'Enter / commandeer / exit car'], ['H', 'Hands up (surrender) · horn in car'], ['Esc / P', 'Pause'], ['F1', 'Hide HUD'], ['F3', 'Debug: vision cones'],
 ];
+const TOUCH_CONTROLS = [
+  ['Left stick', 'Move / drive'], ['Right side', 'Look'], ['Sprint', 'Sprint'], ['Jump', 'Jump · handbrake in car'],
+  ['Fire', 'Punch · shoot while aiming'], ['Aim', 'Aim .38 revolver'], ['Reload', 'Reload'], ['Gun', 'Holster / draw'],
+  ['Badge', 'Flash badge & shout · siren / Kojak light in car'], ['Act', 'Cuff · frisk · talk · voucher'], ['Alt', 'Alt choice (pocket / intimidate / take the pad)'],
+  ['Car', 'Enter / commandeer / exit car'], ['Hands', 'Hands up (surrender) · horn in car'], ['Pause', 'Pause'],
+];
 const PLACES = [
   ['Times Sq / The Deuce', 4, 18], ["Hell's Kitchen", 2, 15], ['Garment District', 5, 22], ['Central Park South', 6, 2],
   ['3rd Ave El', 10, 15], ['West Side Piers', 0, 12], ['Midtown East', 9, 10],
@@ -94,7 +100,7 @@ export class Menus {
       <div class="menu-actions"><button type="button" id="resume">RESUME</button><button type="button" id="restart">RESTART ${g.mapMode ? 'BEAT' : 'MISSION'}</button>${g.mapMode ? '<button type="button" id="m-ch1">PLAY: CHAPTER 1 FIRST TOUR 1975</button>' : ''}<button type="button" id="m-numbers">PLAY: NUMBERS BANK '75${g.mapMode ? ' (MIDTOWN)' : ''}</button><button type="button" id="m-buybust">PLAY: BUY AND BUST '85${g.mapMode ? ' (MIDTOWN)' : ''}</button><button type="button" id="m-map">${g.mapMode ? 'MIDTOWN GRID MAP' : 'REAL MAP: EAST NEW YORK'}</button>
       ${[1975, 1985, 1995].map(e => `<button type="button" data-era="${e}" class="${e === g.era ? 'sel' : ''}">${e}</button>`).join('')}</div>
       <div class="cols">
-        <div class="col"><h3>Controls</h3><table>${CONTROLS.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
+        <div class="col"><h3>Controls</h3><table>${(wantsTouch() ? TOUCH_CONTROLS : CONTROLS).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
           <h3>Teleport</h3><div class="tp-row chip-row">${(g.mapMode ? MAP_PLACES : PLACES).map(([n], i) => `<button type="button" data-tp="${i}">${n}</button>`).join('')}</div>
           ${g.mapMode ? `<p class="fine">${OSM_ATTR}. Real streets, building footprints/heights and shop locations of East New York, Brooklyn; buildings and signs are stylized, shop names are generic period signs.</p>` : ''}</div>
         <div class="col"><h3>Graphics</h3>

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as L from '../world/layout.js';
 import { SEARCH_R, EVADE_T, LEVEL_NAME } from '../ai/police.js';
+import { wantsTouch } from './touch.js';
 
 const $ = (id) => document.getElementById(id);
 export class HUD {
@@ -27,7 +28,7 @@ export class HUD {
       <div id="choice" class="panel"></div>
       <div id="big"><h1></h1><p></p></div>
       <div id="letterbox" class="always"></div>
-      <div id="cut" class="always"><div class="title"></div><div class="stitle"></div><div class="type"></div><div class="skip">[SPACE] SKIP</div></div>`;
+      <div id="cut" class="always"><div class="title"></div><div class="stitle"></div><div class="type"></div><div class="skip">${wantsTouch() ? 'TAP TO SKIP' : '[SPACE] SKIP'}</div></div>`;
     this.mini = h.querySelector('#mini canvas').getContext('2d');
     h.querySelector('#cut')?.addEventListener('pointerup', () => { if (this.g.cutscene.active) this.g.input.pressed.add('Space'); });
     this.msgs = []; this.marks = new Map(); this.miniT = 0; this.slowT = 0;
@@ -52,7 +53,8 @@ export class HUD {
   choice(text, opts) {
     const el = $('choice');
     if (!text) { el.style.display = 'none'; return; }
-    el.innerHTML = `<p>${text}</p>` + opts.map(o => `<button type="button" data-choice="${o.key}"><kbd>${o.key}</kbd>${o.text}</button>`).join('');
+    const touch = wantsTouch();
+    el.innerHTML = `<p>${text}</p>` + opts.map(o => `<button type="button" data-choice="${o.key}">${touch ? '' : `<kbd>${o.key}</kbd>`}${o.text}</button>`).join('');
     el.querySelectorAll('[data-choice]').forEach(btn => {
       btn.onclick = () => this.g.input.pressed.add('Key' + btn.dataset.choice);
     });
@@ -90,9 +92,15 @@ export class HUD {
       $('replabel').textContent = R.label(); $('replabel').style.color = R.labelColor();
       // prompt
       const it = P.interact, pr = $('prompt');
-      if (it && !g.cutscene.active) { pr.style.display = 'block'; pr.innerHTML = `<kbd>${it.hold ? 'HOLD E' : 'E'}</kbd>${it.text}${it.alt ? `  &nbsp; <kbd>G</kbd>${it.altText}` : ''}${it.hold ? `<div class="hold" style="width:${(P.holdE / it.hold) * 100}%"></div>` : ''}`; }
-      else if (pol.carBust) { pr.style.display = 'block'; pr.innerHTML = `<b style="color:#ff6a5a">OUT OF THE CAR!</b> &nbsp;drive off to run · <kbd>H</kbd>step out & surrender<div class="hold" style="width:${(P.carBustProgress || 0) * 100}%;background:#ff4a3a"></div>`; }
-      else if (P.surrendering && pol.level) { pr.style.display = 'block'; pr.innerHTML = `<kbd>H</kbd>Surrendering… ${(P.bustProgress * 100) | 0}%`; }
+      if (it && !g.cutscene.active) {
+        const touch = wantsTouch();
+        const act = touch ? (it.hold ? 'Hold Act' : 'Act') : (it.hold ? 'HOLD E' : 'E');
+        const alt = touch ? 'Alt' : 'G';
+        pr.style.display = 'block';
+        pr.innerHTML = `<kbd>${act}</kbd>${it.text}${it.alt ? `  &nbsp; <kbd>${alt}</kbd>${it.altText}` : ''}${it.hold ? `<div class="hold" style="width:${(P.holdE / it.hold) * 100}%"></div>` : ''}`;
+      }
+      else if (pol.carBust) { pr.style.display = 'block'; pr.innerHTML = `<b style="color:#ff6a5a">OUT OF THE CAR!</b> &nbsp;drive off to run · <kbd>${wantsTouch() ? 'Hands' : 'H'}</kbd>step out & surrender<div class="hold" style="width:${(P.carBustProgress || 0) * 100}%;background:#ff4a3a"></div>`; }
+      else if (P.surrendering && pol.level) { pr.style.display = 'block'; pr.innerHTML = `<kbd>${wantsTouch() ? 'Hands' : 'H'}</kbd>Surrendering… ${(P.bustProgress * 100) | 0}%`; }
       else pr.style.display = 'none';
     }
     const cr = $('cross');
