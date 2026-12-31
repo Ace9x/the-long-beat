@@ -509,9 +509,11 @@ function shopSigns() { // 4 x 16 painted / box signs, 256 x 64 each; emissive ma
     g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillText(name, x0 + cw / 2 + 1.5, y0 + 24 + 1.5);
     g.fillStyle = fg; g.fillText(name, x0 + cw / 2, y0 + 24);
     g.font = '600 11px Oswald, sans-serif'; g.fillStyle = shade(fg, -0.05); g.fillText(sub, x0 + cw / 2, y0 + 50);
-    if (R() < 0.5) { g.fillStyle = 'rgba(30,20,10,0.25)'; for (let k = 0; k < 6; k++) g.fillRect(x0 + rr(0, cw), y0 + rr(ch * 0.6, ch), rr(2, 6), rr(4, 14)); } // rust/grime
-    if (lit) { m.fillStyle = shade(bg, -0.1); m.fillRect(x0, y0, cw, ch); m.font = `700 ${fs}px Oswald, Impact, sans-serif`; m.fillStyle = fg; m.fillText(name, x0 + cw / 2, y0 + 24); m.font = '600 11px Oswald, sans-serif'; m.fillText(sub, x0 + cw / 2, y0 + 50); }
-    else { m.fillStyle = 'rgba(255,220,170,0.08)'; m.fillRect(x0, y0, cw, ch); }
+    g.fillStyle = 'rgba(28,20,12,0.22)'; for (let k = 0; k < 14; k++) g.fillRect(x0 + rr(0, cw), y0 + rr(0, ch), rr(2, 10), rr(3, 16)); // rust and street dirt
+    g.fillStyle = 'rgba(18,14,10,0.18)'; g.fillRect(x0, y0 + ch * 0.72, cw, ch * 0.28);
+    if (R() < 0.7) { g.fillStyle = 'rgba(40,28,16,0.28)'; for (let k = 0; k < 8; k++) g.fillRect(x0 + rr(0, cw), y0 + rr(ch * 0.45, ch), rr(2, 7), rr(5, 16)); }
+    if (lit) { m.fillStyle = shade(bg, -0.22); m.fillRect(x0, y0, cw, ch); m.font = `700 ${fs}px Oswald, Impact, sans-serif`; m.fillStyle = shade(fg, -0.08); m.fillText(name, x0 + cw / 2, y0 + 24); m.font = '600 11px Oswald, sans-serif'; m.fillText(sub, x0 + cw / 2, y0 + 50); }
+    else { m.fillStyle = 'rgba(255,220,170,0.05)'; m.fillRect(x0, y0, cw, ch); }
   });
   return { map: tex(c, true, false), emis: tex(mc, true, false) };
 }
@@ -522,7 +524,8 @@ function interiors() { // 4 x 2 back-wall paintings (256 x 256): shop interiors 
     const x0 = (t % 4) * S, y0 = Math.floor(t / 4) * S;
     const wall = ['#d8d0b8', '#2a2018', '#e8dcc0', '#c8c0b8', '#d8e4e8', '#3a3a40', '#e0e8ec', '#3a1a18'][t];
     const wg = g.createLinearGradient(0, y0, 0, y0 + S); wg.addColorStop(0, shade(wall, 0.15)); wg.addColorStop(1, shade(wall, -0.25)); g.fillStyle = wg; g.fillRect(x0, y0, S, S);
-    g.fillStyle = 'rgba(255,250,225,0.9)'; for (let k = 0; k < 3; k++) g.fillRect(x0 + 20 + k * 80, y0 + 6, 56, 4); // fluorescent tubes
+    g.fillStyle = 'rgba(255,252,230,0.98)'; for (let k = 0; k < 3; k++) g.fillRect(x0 + 16 + k * 80, y0 + 4, 64, 7); // fluorescent tubes
+    g.fillStyle = 'rgba(255,244,200,0.28)'; g.fillRect(x0 + 8, y0 + 10, S - 16, 28);
     if (t === 0 || t === 1) { // shelving
       for (let row = 0; row < 6; row++) { const ry = y0 + 24 + row * 30; g.fillStyle = t ? '#3a2a1a' : '#8a8a84'; g.fillRect(x0 + 6, ry + 26, S - 12, 3); goods(g, x0 + 8, ry + 2, S - 16, 24, t ? 70 : 55, t ? 20 : 30, t ? 55 : 65, t ? 2 : 3, t ? 3.5 : 7); }
       g.fillStyle = t ? '#4a3018' : '#9a9a90'; g.fillRect(x0, y0 + 196, S, 60); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x0, y0 + 196, S, 3); // counter

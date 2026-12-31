@@ -274,7 +274,7 @@ export class OSMWorld extends City {
     // modeled street-face detail (windows, fire escapes, stoops, cornices) + graffiti
     for (const e of edges) {
       if (e.len < 3.2) continue;
-      dressFacade(tile.kit, [e.ax, e.az, e.bx, e.bz], style, H, e.store, R, { street: e.street, seed: b.cx * 13 + b.cz * 7, fireP: 0.94, brownFire: R() < 0.22 });
+      dressFacade(tile.kit, [e.ax, e.az, e.bx, e.bz], style, H, e.store, R, { street: e.street, seed: b.cx * 13 + b.cz * 7, fireP: 0.99, brownFire: R() < 0.28 });
       if (!e.street || e.len < 6) continue;
       if (R() < 0.3 && e.len > 5) {
         const w = Math.min(e.len - 1, 3 + R() * 3), t = R() * (e.len - w);

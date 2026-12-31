@@ -109,7 +109,7 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
   const bayW = usable / bays;
   const brown = style === 'brownstone';
   const residential = style !== 'modern' && style !== 'warehouse';
-  const out = 0.09; // sit the sash in front of the solid wall so the reveal and glass are not buried
+  const out = 0.018; // back of the reveal sits just off the solid wall; the tunnel itself supplies the recess
 
   // vertical piers between bays so neighbouring buildings don't share one window rhythm
   if (residential && len > 5) {
@@ -134,9 +134,9 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
       const px = ax + dx * (t + jitter) + nx * out, pz = az + dz * (t + jitter) + nz * out;
       const s = hash(seed0 * 3.1 + f * 11.7 + k * 5.3);
       let mode = 0; // dark
-      if (s > 0.46) mode = 1; // warm
-      else if (s > 0.34) mode = 2; // TV blue
-      else if (s > 0.20) mode = 3; // curtained
+      if (s > 0.36) mode = 1; // warm
+      else if (s > 0.24) mode = 2; // TV blue
+      else if (s > 0.12) mode = 3; // curtained
       const blinds = hash(seed0 + f * 4 + k) > 0.72 ? 1 : 0;
       const room = hash(seed0 + k * 8 + f);
       kit.add('frame', px, y, pz, yaw, ww, wh, 1);
@@ -182,28 +182,28 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
     }
   }
 
-  const fireP = extra.fireP ?? 0.94;
+  const fireP = extra.fireP ?? 0.99;
   const wantsFire = H > 9 && H < 55 && (style === 'tenement' || style === 'tenement2' || style === 'prewar' || style === 'prewar2' || style === 'loft' || (brown && extra.brownFire));
   if (wantsFire && R() < fireP && len > 6) {
-    const runs = len > 13.5 ? 2 : 1;
+    const runs = len > 18 ? 3 : len > 9.2 ? 2 : 1;
     for (let r = 0; r < runs; r++) {
-      const w = Math.min(5.2, Math.max(3.4, bayW * Math.min(3, bays)));
+      const w = Math.min(6.8, Math.max(3.8, bayW * Math.min(4, bays)));
       const slot = runs === 1
         ? margin + bayW * (1 + Math.floor(R() * Math.max(1, bays - 2))) + bayW * 0.5
         : margin + (r + 0.5) * (usable / runs);
-      const t0 = Math.max(0.55, Math.min(len - w - 0.55, slot - w / 2));
-      const top = Math.min(H - 1.8, y0 + fh * 8);
+      const t0 = Math.max(0.45, Math.min(len - w - 0.45, slot - w / 2));
+      const top = Math.min(H - 1.6, y0 + fh * 9);
       let flip = (r + Math.floor(seed0)) % 2 === 0;
       for (let y = y0 + fh * 0.92; y <= top; y += fh) {
         const tm = t0 + w * 0.5;
-        kit.add('deck', ax + dx * tm + nx * 0.04, y, az + dz * tm + nz * 0.04, yaw, w, 1, 1);
+        kit.add('deck', ax + dx * tm + nx * 0.05, y, az + dz * tm + nz * 0.05, yaw, w, 1.08, 1.06);
         if (y + fh <= top + 0.01) {
-          const ts = flip ? t0 + 0.65 : t0 + w - 0.65;
-          kit.add('stair', ax + dx * ts + nx * 0.18, y, az + dz * ts + nz * 0.18, yaw, 1.05, fh, 1);
+          const ts = flip ? t0 + 0.7 : t0 + w - 0.7;
+          kit.add('stair', ax + dx * ts + nx * 0.22, y, az + dz * ts + nz * 0.22, yaw, 1.18, fh, 1.08);
         }
         flip = !flip;
       }
-      kit.add('ladder', ax + dx * (t0 + 0.85) + nx * 1.12, y0 + fh - 1.15, az + dz * (t0 + 0.85) + nz * 1.12, yaw, 1, 2.7, 1);
+      kit.add('ladder', ax + dx * (t0 + 0.9) + nx * 1.18, y0 + fh - 1.15, az + dz * (t0 + 0.9) + nz * 1.18, yaw, 1.12, 2.85, 1.08);
     }
   }
 }

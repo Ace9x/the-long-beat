@@ -333,7 +333,7 @@ export class City {
       }
     }
     const streetFlags = inner.map(fc => faces.some(e => e[0] === fc[0] && e[1] === fc[1] && e[2] === fc[2] && e[3] === fc[3]));
-    inner.forEach((fc, i) => dressFacade(this._kit, fc, style, H, store, R, { street: streetFlags[i], seed: x0 * 13 + z0 * 7 + i, fireP: 0.96, brownFire: R() < 0.28 }));
+    inner.forEach((fc, i) => dressFacade(this._kit, fc, style, H, store, R, { street: streetFlags[i], seed: x0 * 13 + z0 * 7 + i, fireP: 1, brownFire: R() < 0.34 }));
     // rooftop billboard in the Deuce / midtown low rises
     if ((d === 'deuce' || (d === 'midtown' && H < 60)) && R() < 0.35 && lot.x1 - lot.x0 > 9) {
       const front = lot.n ? z0 : z1, nz = lot.n ? -1 : 1;

@@ -96,9 +96,9 @@ export class StylizedMaterials {
         return lit(m, { graze: true });
       }
       case 'store': return lit(S({ map: T.store.map, emissiveMap: T.store.emis, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.7 }), { graze: true });
-      case 'shopSign': return lit(S({ map: T.shopSigns.map, emissiveMap: T.shopSigns.emis, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.55, metalness: 0.05 }), { graze: true });
-      case 'interior': return lit(S({ map: T.interiors, emissiveMap: T.interiors, emissive: 0xffffff, emissiveIntensity: 0.15, vertexColors: true, roughness: 0.85 }));
-      case 'glass': { const m = S({ color: 0x0c1216, transparent: true, opacity: 0.38, roughness: 0.03, metalness: 0.95, depthWrite: false }); m.userData.envK = 1.6; return lit(useEnv(m, 1.6)); }
+      case 'shopSign': return lit(S({ map: T.shopSigns.map, emissiveMap: T.shopSigns.emis, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.84, metalness: 0.02 }), { graze: true });
+      case 'interior': return lit(S({ map: T.interiors, emissiveMap: T.interiors, emissive: 0xffffff, emissiveIntensity: 0.22, vertexColors: true, roughness: 0.78 }));
+      case 'glass': { const m = S({ color: 0x10161a, transparent: true, opacity: 0.18, roughness: 0.08, metalness: 0.42, depthWrite: false }); m.userData.envK = 0.85; return lit(useEnv(m, 0.85)); }
       case 'gate': return lit(S({ map: T.gates, roughness: 0.45, metalness: 0.55 }));
       case 'winNeon': return B({ map: T.winNeon, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       case 'roof': return lit(PHOTO.ready ? detailPatch(S({ color: 0x9a948c, vertexColors: true, roughness: 1 }), { key: 'roof', mode: 'world', strength: 0.5 }) : S({ map: T.roof, vertexColors: true, roughness: 1 }));
@@ -170,8 +170,8 @@ export class StylizedMaterials {
     const c = (k) => this.cache.get(k);
     const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
     if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.82) * sk;
-    if (c('shopSign')) c('shopSign').emissiveIntensity = night * 1.85 * sk;
-    if (c('interior')) c('interior').emissiveIntensity = (0.24 + night * 1.08) * sk;
+    if (c('shopSign')) c('shopSign').emissiveIntensity = night * 1.12 * sk;
+    if (c('interior')) c('interior').emissiveIntensity = (0.38 + night * 1.72) * sk;
     c('winNeon')?.color.setScalar((0.6 + night * 2.2) * nk);
     if (c('billboard')) c('billboard').emissiveIntensity = night * 0.6;
     c('neon')?.color.setScalar((0.4 + night * 1.7) * nk);

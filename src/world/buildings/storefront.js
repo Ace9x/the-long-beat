@@ -38,8 +38,15 @@ export function shopfront(gb, tr, e, t0, t1, sign, R) {
   { const [ax, az] = P(g0, 0), [bx, bz] = P(g0, -D); ig.wall(ax, az, bx, bz, 0, top, iu + 0.004, iu + 0.03, iv + 0.004, iv + IV * 0.97, [0.8, 0.8, 0.8]); }
   { const [ax, az] = P(g1, -D), [bx, bz] = P(g1, 0); ig.wall(ax, az, bx, bz, 0, top, iu + IU - 0.03, iu + IU - 0.004, iv + 0.004, iv + IV * 0.97, [0.8, 0.8, 0.8]); }
   { const a = P(g0, 0), b = P(g1, 0), c = P(g1, -D), d = P(g0, -D), v = iv + IV * 0.985;
-    ig.quad([a[0], top, a[1]], [d[0], top, d[1]], [c[0], top, c[1]], [b[0], top, b[1]], [0, -1, 0], [iu + 0.02, v, iu + 0.02, v - 0.006, iu + IU - 0.02, v - 0.006, iu + IU - 0.02, v], [1, 1, 1]);
+    ig.quad([a[0], top, a[1]], [d[0], top, d[1]], [c[0], top, c[1]], [b[0], top, b[1]], [0, -1, 0], [iu + 0.02, v, iu + 0.02, v - 0.006, iu + IU - 0.02, v - 0.006, iu + IU - 0.02, v], [1.15, 1.12, 1.02]);
     tr.quad([a[0], 0.02, a[1]], [b[0], 0.02, b[1]], [c[0], 0.02, c[1]], [d[0], 0.02, d[1]], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [0.32, 0.29, 0.26]); }
+  { const mid = (g0 + g1) * 0.5;
+    const fa = P(g0 + 0.2, -0.35), fb = P(g1 - 0.2, -0.35), fc2 = P(g1 - 0.2, -0.55), fd = P(g0 + 0.2, -0.55);
+    ig.quad([fa[0], top - 0.08, fa[1]], [fd[0], top - 0.08, fd[1]], [fc2[0], top - 0.08, fc2[1]], [fb[0], top - 0.08, fb[1]], [0, -1, 0], [iu + 0.04, iv + IV * 0.96, iu + 0.04, iv + IV * 0.94, iu + IU - 0.04, iv + IV * 0.94, iu + IU - 0.04, iv + IV * 0.96], [1.55, 1.48, 1.22]);
+    tr.obox(e.ax, e.az, e.dx, e.dz, g0 + 0.18, g0 + 0.55, -D + 0.08, -D + 0.42, 0.7, 2.15, [0.42, 0.34, 0.24]);
+    tr.obox(e.ax, e.az, e.dx, e.dz, g1 - 0.55, g1 - 0.18, -D + 0.08, -D + 0.42, 0.7, 2.15, [0.38, 0.30, 0.22]);
+    tr.obox(e.ax, e.az, e.dx, e.dz, mid - 0.7, mid + 0.7, -1.15, -0.55, 0.62, 0.95, [0.36, 0.28, 0.2]);
+  }
   tr.obox(e.ax, e.az, e.dx, e.dz, g0 + 0.1, g1 - 0.1, -0.75, -0.2, 0, 0.62, [0.3, 0.24, 0.18]);
   tr.obox(e.ax, e.az, e.dx, e.dz, g0, g1, -0.12, 0.06, 0, 0.55, [fc[0] * 0.8, fc[1] * 0.8, fc[2] * 0.8]);
   tr.obox(e.ax, e.az, e.dx, e.dz, g0, g1, -0.12, 0.05, top - 0.12, top, fc);
