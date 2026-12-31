@@ -113,7 +113,8 @@ export class Crowd {
     for (let k = this.peds.length - 1; k >= 0; k--) {
       const p = this.peds[k];
       if (p.umbrella) { const hb = p.human.bones?.hand, root = p.human.root; // keep the grip in the right hand, shaft upright
-        if (hb && root.visible) { root.updateMatrixWorld(); hb.getWorldPosition(hv); root.worldToLocal(hv); p.umbrella.position.set(hv.x, Math.max(hv.y, 0.85) + 0.02, hv.z); } }
+        if (hb && root.visible) { root.updateMatrixWorld(); hb.getWorldPosition(hv); root.worldToLocal(hv); p.umbrella.position.set(hv.x, Math.max(hv.y, 0.85) + 0.02, hv.z); }
+        const cam = g.camera.position; p.umbrella.visible = Math.hypot(p.x - cam.x, p.z - cam.z) > 3.4; }
       const d = Math.hypot(p.x - P.x, p.z - P.z);
       if (d > 135 && !p.flags.keep) { g.removePed(p); this.peds.splice(k, 1); continue; }
     }

@@ -36,19 +36,6 @@ uniform sampler2D uMap; varying float vAlpha; varying vec3 vColor; varying float
 void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vColor * t.rgb, t.a * vAlpha * (1.0 - vFog)); }`;
 
 const PER_INSTANCE = new Set(['carLampGlow', 'carPaint', 'carTaillight', 'policeStripe', 'lightbarRed', 'lightbarBlue', 'headlightPool', 'fxParticles', 'markerBeam', 'markerRing']);
-function neonTubeTexture() {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#f4f0ff'; g.fillRect(0, 0, 64, 128);
-  g.fillStyle = '#ffffff'; g.fillRect(24, 0, 16, 128);
-  g.fillStyle = '#c8b8d8';
-  for (let y = 6; y < 128; y += 14) g.fillRect(6, y, 52, 3);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.needsUpdate = true;
-  return t;
-}
 
 export class StylizedMaterials {
   constructor(look) { this.look = look; this.T = null; this.cache = new Map(); this.litFrac = { value: 0.45 }; this.officeFrac = { value: 0.6 }; }
@@ -113,7 +100,7 @@ export class StylizedMaterials {
       case 'road': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0xb0aaa2, roughness: 0.85, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, normalScale: 0.9, strength: 0.6 }), 1.25), 0.22) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
       case 'mark': return lit(S({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       case 'graffiti': return lit(S({ map: T.graffiti, transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-      case 'neon': return B({ map: neonTubeTexture(), vertexColors: true, toneMapped: false });
+      case 'neon': return B({ vertexColors: true, toneMapped: false });
       case 'neonSign': return B({ map: T.neonSigns, toneMapped: false, side: THREE.DoubleSide });
       case 'billboard': return S({ map: T.billboards, emissiveMap: T.billboards, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.6 });
       case 'props': return lit(S({ vertexColors: true, roughness: 0.7, metalness: 0.1 }), { foliage: 'trees' });

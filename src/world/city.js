@@ -406,8 +406,14 @@ export class City {
     if (d === 'deuce' && R() < 0.5 && H > 9) {
       const front = lot.n ? z0 : z1, nz = lot.n ? -1 : 1;
       const xm = x0 + 1 + R() * (x1 - x0 - 2);
-      const c = [[1, 0.2, 0.7], [0.2, 0.9, 1], [1, 0.5, 0.1], [1, 0.1, 0.15], [0.6, 0.3, 1]][Math.floor(R() * 5)];
-      gb('neon').box(xm - 0.15, xm + 0.15, front + nz * 0.3 - (nz < 0 ? 1.4 : 0), front + nz * 0.3 + (nz > 0 ? 1.4 : 0), 5, Math.min(H - 1, 12), c, 4, 4);
+      const cell = 2 + Math.floor(R() * 3), cu = (cell % 4) / 4, cv = 1 - (Math.floor(cell / 4) + 1) / 2; // skip the flat red cola panel
+      const zA = front + nz * 0.3 - (nz < 0 ? 1.4 : 0), zB = front + nz * 0.3 + (nz > 0 ? 1.4 : 0);
+      const y0 = 4.4, y1 = 8.6, b = gb('billboard');
+      // broad faces carry a period billboard ad instead of a flat neon slab
+      b.wall(xm - 0.16, zB, xm - 0.16, zA, y0, y1, cu + 0.25, cu, cv, cv + 0.5, [1, 1, 1]);
+      b.wall(xm + 0.16, zA, xm + 0.16, zB, y0, y1, cu, cu + 0.25, cv, cv + 0.5, [1, 1, 1]);
+      gb('trim').box(xm - 0.18, xm + 0.18, Math.min(zA, zB), Math.max(zA, zB), y0 - 0.08, y0, [0.12, 0.12, 0.12], 4, 4, false);
+      gb('trim').box(xm - 0.18, xm + 0.18, Math.min(zA, zB), Math.max(zA, zB), y1, y1 + 0.08, [0.12, 0.12, 0.12], 4, 4, false);
     }
   }
 
