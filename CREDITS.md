@@ -14,6 +14,10 @@
   - **Realistic-proportion people (Medium/High quality)**: MakeHuman base mesh, proxies and clothes (makehumancommunity.org; assets by the MakeHuman team, Cortu, Elvaerwyn and MargaretToigo), eye texture by Tonio Loewald, and the Quaternius *Universal Animation Library* skeleton and animations. All CC0 1.0. Built by `tools/build-cast.mjs` + `tools/cast-manifest.mjs` into `public/models/cast/`. Per-model lists are in `assets-src/cast/licences-*.json`.
 - **Skin tones** for the cast: the Monk Skin Tone Scale by Dr. Ellis Monk and Google, CC BY 4.0 (https://skintone.google/). Used to pick the skin colours.
 - **Map data**: © OpenStreetMap contributors, available under the Open Database License (ODbL), https://www.openstreetmap.org/copyright. The East New York streets, building footprints/heights, shops, parks and elevated lines are built from it (`tools/fetch-osm.sh`, `tools/build-osm.mjs` → `public/maps/eny.json`). Shop names are replaced with period generic signs.
+- **Realism street test only** (`realism.html`, `public/realism/`; the playable game does not load these):
+  - Poly Haven, CC0: `cobblestone_street_night` HDRI; asphalt, pavement, brick, painted brick and concrete PBR maps; metal trash can, modular fire escape, utility box, manhole cover, wooden crate; street-lamp textures reused on a Blender cobra-head lamp.
+  - Grab3D Urban Street Kit, CC0: US fire hydrant, mailbox, parking meter, dumpster, park bench, newspaper stand, phone booth, wall AC unit, trash-bag pile, storm drain, bollard.
+  - Tenement modules and the cobra lamp were built in Blender for this test.
 - **Everything else is procedural and original to this project.** That covers facade layouts, storefront and neon signs, graffiti, fire escapes, stoops, props, the sky, rain, particles and all sound (WebAudio synthesis).
 - No Rockstar assets and no re3/reVC/OpenRW code are used.
 - "THE LONG BEAT", the NYMP, Danny Quiñones, Mulcahy, Teddy Boyce and "Smoke" are original fictional names. The project is not affiliated with any existing game, publisher or police department.
