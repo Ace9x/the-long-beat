@@ -46,9 +46,9 @@ export function patchWindowGlass(mat) {
           vec2 spot = uv - 0.5;
           vec2 thru = into.xy / max(0.12, into.z);
           float warmMix = wHash(seed * 1.7);
-          vec3 warm = mix(vec3(1.0, 0.46, 0.16), vec3(1.0, 0.64, 0.28), warmMix);
-          float flick = 0.78 + 0.14 * sin(uTime * 0.83 + seed) + 0.10 * sin(uTime * 7.1 + seed * 2.0) * sin(uTime * 2.3);
-          vec3 tv = vec3(0.38, 0.58, 1.0) * flick;
+          vec3 warm = mix(vec3(1.0, 0.50, 0.18), vec3(1.0, 0.70, 0.32), warmMix);
+          float flick = 0.82 + 0.12 * sin(uTime * 0.83 + seed) + 0.08 * sin(uTime * 7.1 + seed * 2.0) * sin(uTime * 2.3);
+          vec3 tv = vec3(0.40, 0.60, 1.0) * flick;
           float isTv = step(1.5, mode) * (1.0 - step(2.5, mode));
           float isDark = 1.0 - step(0.5, mode);
           float isCurtain = step(2.5, mode);
@@ -57,7 +57,7 @@ export function patchWindowGlass(mat) {
           vec2 lampAt = vec2((wHash(seed * 7.3) - 0.5) * 0.55, mix(0.08, 0.22, wHash(seed * 3.1)));
           if (isTv > 0.5) lampAt = vec2((wHash(seed * 5.9) - 0.5) * 0.4, -0.04);
           float near = exp(-length(back - lampAt) * mix(0.95, 1.45, isTv));
-          vec3 wall = light * (near * mix(0.92, 0.55, isTv) + 0.07);
+          vec3 wall = light * (near * mix(1.05, 0.62, isTv) + 0.10);
           vec2 pic = abs(back - vec2((wHash(seed * 4.2) - 0.5) * 0.5, 0.18));
           wall *= mix(0.28, 1.0, smoothstep(0.0, 0.012, max(pic.x - 0.16, pic.y - 0.11)));
           float door = smoothstep(0.20, 0.22, abs(back.x - (wHash(seed * 13.7) - 0.5) * 0.7));
@@ -82,11 +82,12 @@ export function patchWindowGlass(mat) {
           float sash = 1.0 - 0.55 * (1.0 - smoothstep(0.012, 0.02, abs(uv.y - 0.5)));
           sash *= 1.0 - 0.35 * (1.0 - smoothstep(0.01, 0.018, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y))));
           interior *= sash;
-          interior = mix(vec3(0.012, 0.014, 0.018), interior, 1.0 - isDark);
-          interior *= mix(0.28, 3.55, uNight);
+          interior = mix(vec3(0.010, 0.012, 0.016), interior, 1.0 - isDark);
+          interior *= mix(0.22, 4.35, uNight);
           float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-          interior *= mix(0.18, 1.0, smoothstep(0.0, 0.14, edge)); // recess shadow at the masonry jamb
-          interior *= mix(0.55, 1.0, smoothstep(0.0, 0.10, uv.y)); // darker under the lintel
+          interior *= mix(0.12, 1.0, smoothstep(0.0, 0.09, edge)); // recess shadow at the masonry jamb
+          interior *= mix(0.42, 1.0, smoothstep(0.0, 0.12, uv.y)); // darker under the lintel
+          interior *= mix(0.70, 1.0, smoothstep(0.0, 0.08, 1.0 - uv.y)); // sill shade
           return interior;
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

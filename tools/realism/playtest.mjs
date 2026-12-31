@@ -40,11 +40,13 @@ async function waitFor(url, ms = 60000) {
 let preview = null;
 let base = givenBase;
 if (!base) {
-  preview = spawn('npx', ['vite', 'preview', '--port', '4185', '--strictPort', '--host', '127.0.0.1'], {
+  const port = process.env.PLAYTEST_PORT || '4185';
+  preview = spawn('npx', ['vite', 'preview', '--port', port, '--strictPort', '--host', '127.0.0.1'], {
     cwd: root, stdio: 'ignore',
   });
-  base = 'http://127.0.0.1:4185/';
+  base = `http://127.0.0.1:${port}/`;
   await waitFor(base);
+  if (preview.exitCode !== null) throw new Error('preview exited before capture; port ' + port + ' may already be in use');
 }
 
 const browser = await chromium.launch(launch);

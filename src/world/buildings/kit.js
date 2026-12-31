@@ -183,11 +183,11 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
   }
 
   const fireP = extra.fireP ?? 0.99;
-  const wantsFire = H > 9 && H < 55 && (style === 'tenement' || style === 'tenement2' || style === 'prewar' || style === 'prewar2' || style === 'loft' || (brown && extra.brownFire));
-  if (wantsFire && R() < fireP && len > 6) {
-    const runs = len > 18 ? 3 : len > 9.2 ? 2 : 1;
+  const wantsFire = H > 8.5 && H < 58 && (style === 'tenement' || style === 'tenement2' || style === 'prewar' || style === 'prewar2' || style === 'loft' || brown || extra.brownFire);
+  if (wantsFire && R() < fireP && len > 5.4) {
+    const runs = len > 14 ? 3 : len > 8 ? 2 : 1;
     for (let r = 0; r < runs; r++) {
-      const w = Math.min(6.8, Math.max(3.8, bayW * Math.min(4, bays)));
+      const w = Math.min(7.4, Math.max(4.2, bayW * Math.min(5, bays)));
       const slot = runs === 1
         ? margin + bayW * (1 + Math.floor(R() * Math.max(1, bays - 2))) + bayW * 0.5
         : margin + (r + 0.5) * (usable / runs);

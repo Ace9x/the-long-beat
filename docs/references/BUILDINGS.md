@@ -21,15 +21,15 @@ Game frames from GTA IV and Mafia: Definitive Edition stay as links in `SOURCES.
 
 ## Comparison cameras
 
-`?quality=high&map=grid`, rain, 22:24. Strips are `screenshots/buildings/compare_onfoot.png`, `compare_curb.png`, `compare_drive.png`.
+`?quality=high&map=grid`, rain, 22:24. Strips are `screenshots/buildings/compare_onfoot.png`, `compare_curb.png`, `compare_drive.png`, laid out old | new | board.
 
 What the new shots gained against the old painted facades: tall sash frames, mixed warm / TV-blue / dark / curtained rooms, fire-escape decks and drop ladders, period shop bands.
 
 Where they still fall short of the board:
 
-- board_16 and board_18 put a fire escape on nearly every tenement front, covering most of the brick. Ours are fewer, thinner, and sit on selected faces.
-- board_18 windows are recessed in the masonry with stone lintels and arched heads. Ours are proud of a solid wall, with a dark reveal rather than a cut opening.
+- board_16 and board_18 put a fire escape on nearly every tenement front, covering most of the brick. Density and iron thickness are higher now, but the runs still sit in front of a solid wall.
+- board_18 windows are recessed in the masonry with stone lintels and arched heads. Ours sit in a masonry tunnel with a lintel and sill; the wall itself is still uncut, and the heads stay square.
 - board_17 stoops and iron rails are the brownstone street. The three comparison cameras stand on shop streets, so stoops rarely enter the frame.
-- board_19 signs are hand-painted, uneven, and sit over gated or open shops. Ours are cleaner atlas bands.
-- board_06 and board_07 night windows read as scattered warm rooms over dark brick. Ours now vary, but the glow is weaker and the frames read brighter than the rooms.
-- board_09 bodega glass shows a bright fluorescent interior and stacked goods. Shop interiors here are still painted back walls.
+- board_19 signs are hand-painted, uneven, and sit over gated or open shops. Ours are weathered atlas bands, still more even than the 1982 paint.
+- board_06 and board_07 night windows read as scattered warm rooms over dark brick. Room glow is stronger and the frames are darker, but the brick stays flatter than the photographs.
+- board_09 bodega glass shows a bright fluorescent interior and stacked goods. Shop interiors now have ceiling tubes and shelf rows, still short of that fluorescent depth.
