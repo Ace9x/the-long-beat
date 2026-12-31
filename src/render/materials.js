@@ -2,7 +2,7 @@
 // A photoreal look supplies its own factory with the same slots (PBR maps, HDRI env, etc.).
 //
 // SLOTS (shared unless marked *per-instance*)
-//  world:   facade{style} store roof trim sidewalk grass road mark graffiti neon billboard props
+//  world:   facade{style} store roof trim winFrame winGlass acUnit ironKit stoneTrim sidewalk grass road mark graffiti neon billboard props
 //           lampBulb signalBulb lampHalo subwayGlobe water trainBody trainGraffiti trainWindow
 //           callBox (1975 police call box) cellTower
 //  vehicle: carPaint{color}* carGlass carTrim carHeadlight carTaillight* taxiSign taxiChecker
@@ -19,7 +19,8 @@ import { reflectPatch } from './reflect.js';
 import { G } from './citylight.js';
 import { eraSignage } from '../world/textures.js';
 import { detailPatch, PHOTO, useEnv } from './photo.js';
-const FACADE_PHOTO = { tenement: 'brick_red', tenement2: 'brick_red2', brownstone: 'ashlar', prewar: 'brick_tan', prewar2: 'brick_paint', deco: 'limestone', warehouse: 'brick_dark', loft: 'limestone' };
+import { patchWindowGlass } from './windows.js';
+const FACADE_PHOTO = { tenement: 'brick_weathered', tenement2: 'brick_soot', brownstone: 'brownstone', prewar: 'brick_tan', prewar2: 'brick_paint', deco: 'limestone', warehouse: 'brick_dark', loft: 'limestone' };
 
 const P_VS = `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
@@ -82,10 +83,10 @@ export class StylizedMaterials {
       // ---------------- world ----------------
       case 'facade': {
         const f = T.facades[o.style];
-        const m = S({ map: f.map, emissiveMap: f.emis, emissive: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0 });
+        const m = S({ map: f.map, emissiveMap: f.emis, emissive: 0x000000, vertexColors: true, roughness: 0.92, metalness: 0 });
         if (o.style === 'modern') { m.roughness = 0.35; m.metalness = 0.3; }
-        if (FACADE_PHOTO[o.style]) detailPatch(m, { key: FACADE_PHOTO[o.style], mode: 'facade', rep: [f.mw, f.mh], normalScale: 0.7, strength: 0.5 });
-        return lit(m, { windows: { cols: f.cols, rows: f.rows, litFrac: o.style === 'modern' || o.style === 'deco' ? this.officeFrac : this.litFrac } });
+        if (FACADE_PHOTO[o.style]) detailPatch(m, { key: FACADE_PHOTO[o.style], mode: 'facade', rep: [f.mw, f.mh], normalScale: 0.95, strength: 0.72 });
+        return lit(m, {});
       }
       case 'store': return lit(S({ map: T.store.map, emissiveMap: T.store.emis, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.7 }));
       case 'shopSign': return lit(S({ map: T.shopSigns.map, emissiveMap: T.shopSigns.emis, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.55, metalness: 0.05 }));
@@ -95,6 +96,15 @@ export class StylizedMaterials {
       case 'winNeon': return B({ map: T.winNeon, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       case 'roof': return lit(PHOTO.ready ? detailPatch(S({ color: 0x9a948c, vertexColors: true, roughness: 1 }), { key: 'roof', mode: 'world', strength: 0.5 }) : S({ map: T.roof, vertexColors: true, roughness: 1 }));
       case 'trim': return lit(S({ vertexColors: true, roughness: 0.85 }));
+      case 'winFrame': return lit(S({ vertexColors: true, roughness: 0.62, metalness: 0.04 }));
+      case 'winGlass': {
+        const m = S({ color: 0x10161a, roughness: 0.22, metalness: 0.28, emissive: 0x000000 });
+        m.userData.envK = 0.7; useEnv(m, 0.7);
+        return lit(patchWindowGlass(m), {});
+      }
+      case 'acUnit': return lit(S({ vertexColors: true, roughness: 0.48, metalness: 0.35 }));
+      case 'ironKit': return lit(S({ vertexColors: true, roughness: 0.55, metalness: 0.45 }));
+      case 'stoneTrim': return lit(PHOTO.ready ? detailPatch(S({ vertexColors: true, roughness: 0.88 }), { key: PHOTO.tex.brownstone ? 'brownstone' : 'ashlar', mode: 'world', strength: 0.45, normalScale: 0.8 }) : S({ vertexColors: true, roughness: 0.88 }));
       case 'sidewalk': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0x8a847c, vertexColors: true, roughness: 0.9 }), { key: 'pavement', mode: 'world', wet: true, normalScale: 0.8, strength: 0.55 }), 0.28), 0.45) : S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
       case 'grass': return lit(S({ map: T.grass, vertexColors: true, roughness: 1 }), { foliage: 'grass' });
       case 'road': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0xb0aaa2, roughness: 0.85, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, normalScale: 0.9, strength: 0.6 }), 1.25), 0.22) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));

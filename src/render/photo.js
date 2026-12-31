@@ -1,6 +1,7 @@
 // CC0 photo detail (Poly Haven, built by tools/build-textures.mjs): loaded once before the city is built,
 // then applied by detailPatch() on top of the procedural materials. Missing files simply skip the patch.
 import * as THREE from 'three';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 export const PHOTO = { ready: false, meta: {}, tex: {}, normals: true };
 const _lin = (v) => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
 export async function loadPhotoTextures(renderer, { normals = true, base = document.baseURI } = {}) {
@@ -11,14 +12,16 @@ export async function loadPhotoTextures(renderer, { normals = true, base = docum
     PHOTO.meta = await r.json();
   } catch { return PHOTO; }
   const L = new THREE.TextureLoader(), an = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const load = (f, srgb) => L.loadAsync(new URL('textures/' + f, base).href).then(t => {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
-  }).catch(() => null);
+  const ktx = new KTX2Loader().setTranscoderPath(new URL('basis/', base).href).detectSupport(renderer);
+  const finish = (t, srgb) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const loadWebp = (f, srgb) => L.loadAsync(new URL('textures/' + f, base).href).then(t => finish(t, srgb)).catch(() => null);
+  const loadKtx = (f, srgb) => ktx.loadAsync(new URL('textures/' + f, base).href).then(t => finish(t, srgb)).catch(() => null);
+  const load = async (stem, srgb) => (await loadKtx(stem + '.ktx2', srgb)) || loadWebp(stem + '.webp', srgb);
   const jobs = [];
   for (const k of Object.keys(PHOTO.meta)) {
-    jobs.push(load(k + '.webp', true).then(t => { PHOTO.tex[k] = t; }));
-    if (normals) jobs.push(load(k + '_n.webp', false).then(t => { PHOTO.tex[k + '_n'] = t; }));
-    if (normals && (k === 'asphalt' || k === 'pavement')) jobs.push(load(k + '_r.webp', false).then(t => { PHOTO.tex[k + '_r'] = t; }));
+    jobs.push(load(k, true).then(t => { PHOTO.tex[k] = t; }));
+    if (normals) jobs.push(load(k + '_n', false).then(t => { PHOTO.tex[k + '_n'] = t; }));
+    if (normals) jobs.push(load(k + '_r', false).then(t => { if (t) PHOTO.tex[k + '_r'] = t; }));
   }
   await Promise.all(jobs);
   PHOTO.ready = !!PHOTO.tex.brick_red;
@@ -62,6 +65,10 @@ export function detailPatch(m, o) {
         #endif` : ''}
         vec3 detC = texture2D(tDet, dUv, 1.2).rgb; // biased mip: soft, painted rather than photographic
         ${world ? 'diffuseColor.rgb *= mix(vec3(1.0), detC, uDetK);' : 'diffuseColor.rgb *= mix(vec3(1.0), detC / uDetMean, wallM * uDetK);'}
+        ${!world ? `{ float soot = smoothstep(0.15, 0.95, vMapUv.y) * 0.16;
+          float drip = detNoise(vec2(vMapUv.x * 18.0, 0.7)) * smoothstep(0.55, 0.05, fract(vMapUv.y * 4.0));
+          float street = (1.0 - smoothstep(0.0, 0.22, vMapUv.y)) * 0.22;
+          diffuseColor.rgb *= 1.0 - soot - drip * 0.28 - street; }` : ''}
         float puddle = 0.0;
         ${o.wet ? `puddle = smoothstep(0.42, 0.62, detNoise(vDetW.xz * 0.11) * 0.7 + detNoise(vDetW.xz * 0.5) * 0.3) * uWet;
           diffuseColor.rgb *= 1.0 - 0.45 * uWet - 0.25 * puddle;` : ''}`)
