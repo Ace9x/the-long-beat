@@ -13,13 +13,15 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "three": "^0.186.1"
+    "three": "0.186.1",
+    "three-fenestra": "0.3.0"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "ktx2-encoder": "^0.6.0",
     "meshoptimizer": "^1.3.0",
     "playwright": "^1.64.0",
     "sharp": "^0.35.6",

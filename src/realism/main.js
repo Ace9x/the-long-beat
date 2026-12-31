@@ -98,15 +98,20 @@ async function setupReal() {
 async function boot() {
   if (look === 'real') await setupReal();
   else await setupCurrent();
-  street = await buildStreet(scene, look, reflection);
+  street = await buildStreet(scene, look, reflection, renderer);
   street.mixers = street.driveCar?.userData.mixers || [];
+  renderer.info.autoReset = false;
   window.__realism = {
     look, cam: camName, ready: true,
     setCam(name) {
       const k = CAMERAS[name] || CAMERAS.onfoot;
       camera.position.set(...k.pos); camera.lookAt(...k.look);
     },
-    info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, look, cam: camName }; },
+    info() {
+      let meshes = 0, instanced = 0;
+      scene.traverse(o => { if (o.isMesh) meshes++; if (o.isInstancedMesh) instanced++; });
+      return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, meshes, instanced, look, cam: camName };
+    },
   };
   meta.textContent = `realism test · ${look} · ${camName} · 1/2/3 cameras · C toggle via ?look=`;
 }
@@ -115,6 +120,8 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, clock.getDelta());
   if (!street) return;
+  renderer.info.reset();
+  street.update?.(dt, camera);
   for (const m of street.mixers || []) m.update(dt);
   if (look === 'current') {
     currentSky.update(dt, 0, camera.position, 1985);
