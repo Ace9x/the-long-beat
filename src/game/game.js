@@ -594,6 +594,12 @@ export class Game {
         const dx = p.x - o.x, dz = p.z - o.z, dd = Math.hypot(dx, dz) || 1, push = (0.6 - dd) * 0.5;
         if (push > 0) { p.x += dx / dd * push; p.z += dz / dd * push; }
       }
+      // Keep walkers out of the player's body. The player only shoves people he walks into.
+      if (!this.player.car && !p.dead) {
+        const dx = p.x - this.player.pos.x, dz = p.z - this.player.pos.z, dd = Math.hypot(dx, dz) || 1;
+        const push = 0.92 - dd;
+        if (push > 0) { p.x += dx / dd * push; p.z += dz / dd * push; }
+      }
       this.placePed(p, sdt, d, true);
     }
     void cam;
