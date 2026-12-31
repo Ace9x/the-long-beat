@@ -190,7 +190,7 @@ export class StreetDetail {
     for (let i = used; i < this.shafts.length; i++) this.shafts[i].visible = false;
     if (want && this.steamAt && this.g.fx) {
       for (const [x, z] of this.steamAt) {
-        if (Math.random() < 0.35) this.g.fx.steam.emit(x, 0.15, z, (Math.random() - 0.5) * 0.3, 1.1, (Math.random() - 0.5) * 0.3, 4.5, 1.2, 6, 0.82, 0.8, 0.76, 0.18, 0.22, -0.04);
+        if (Math.random() < 0.35) this.g.fx.steam.emit(x, 0.15, z, (Math.random() - 0.5) * 0.3, 1.1, (Math.random() - 0.5) * 0.3, 4.5, 0.7, 3.0, 0.82, 0.8, 0.76, 0.09, 0.22, -0.04);
       }
     }
   }

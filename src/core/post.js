@@ -99,9 +99,9 @@ export class Post {
     u.uTime.value += dt;
     u.uGrain.value = this.grainOn ? this.baseGrain * (1 + night * 0.6) : 0;
     this.bloom.enabled = this.bloomOn;
-    this.bloom.strength = 0.12 + night * 0.1;
-    this.bloom.threshold = 1.0;
-    this.bloom.radius = 0.28;
+    this.bloom.strength = 0.06 + night * 0.04;
+    this.bloom.threshold = 1.35;
+    this.bloom.radius = 0.16;
     u.uNight.value = night;
     // speed blur: ramps in only after sustained speed, history dropped on camera cuts (respawn/teleport)
     const mb = this.motionBlur || 0, cp = this.camera.position;

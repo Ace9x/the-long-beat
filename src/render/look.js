@@ -98,7 +98,7 @@ export class StylizedLook {
     old?.dispose();
   }
   render(dt) {
-    window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.11;
+    window.__G ||= G; this.renderer.toneMappingExposure = 1.0 + this.sky.night * 0.10;
     this.detail ||= new StreetDetail(this.g);
     this.detail.update(this.sky.night, this.g.env?.cur?.rain || 0);
     const q = this.g.settings.quality, wet = WET.value;
