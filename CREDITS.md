@@ -15,9 +15,12 @@
 - **Skin tones** for the cast: the Monk Skin Tone Scale by Dr. Ellis Monk and Google, CC BY 4.0 (https://skintone.google/). Used to pick the skin colours.
 - **Map data**: © OpenStreetMap contributors, available under the Open Database License (ODbL), https://www.openstreetmap.org/copyright. The East New York streets, building footprints/heights, shops, parks and elevated lines are built from it (`tools/fetch-osm.sh`, `tools/build-osm.mjs` → `public/maps/eny.json`). Shop names are replaced with period generic signs.
 - **Realism street test only** (`realism.html`, `public/realism/`; the playable game does not load these):
-  - Poly Haven, CC0: `cobblestone_street_night` HDRI; asphalt, pavement, brick, painted brick and concrete PBR maps; metal trash can, modular fire escape, utility box, manhole cover, wooden crate; street-lamp textures reused on a Blender cobra-head lamp.
-  - Grab3D Urban Street Kit, CC0: US fire hydrant, mailbox, parking meter, dumpster, park bench, newspaper stand, phone booth, wall AC unit, trash-bag pile, storm drain, bollard.
-  - Tenement modules and the cobra lamp were built in Blender for this test.
+  - Poly Haven, CC0: `cobblestone_street_night` HDRI; `red_bricks_04`, `red_brick_03`, `brown_brick_02`, `painted_worn_brick`, `yellow_bricks`, `sandstone_blocks_05`, `large_sandstone_blocks_01`, `plaster_brick_01`, `asphalt_02`, `asphalt_04`, `concrete_pavement`, `pavement_03`, `dirty_concrete`, `concrete_wall_008`, `rusty_metal_02`, `rusty_metal_shutter`, `metal_plate`; fire hydrant, trash bag, manhole cover, exterior AC unit, metal trash can.
+  - ambientCG, CC0: `Road012A`, `Asphalt031`, `Concrete034`, `PavingStones036`, `Bricks085`.
+  - Grab3D, CC0: Urban Street Kit props already used by the realism test, and the 1970s/1980s cars already in `public/models/cars/`.
+  - three-fenestra 0.3.0, MIT, © 2026 Edgar Perez: interior-mapped windows. Room and curtain atlases are the library starter textures. https://github.com/codedgar/three-fenestra
+  - Brownstone, tenement, bodega, pre-war apartment, 1985 cab, payphone, newspaper boxes, traffic light, scaffolding, and steam vent were built in Blender for this test.
+  - Kenney and Quaternius packs were checked and not used: the download pages did not yield a usable archive, and the existing Grab3D cars already match the 1985 brief.
 - **Everything else is procedural and original to this project.** That covers facade layouts, storefront and neon signs, graffiti, fire escapes, stoops, props, the sky, rain, particles and all sound (WebAudio synthesis).
 - No Rockstar assets and no re3/reVC/OpenRW code are used.
 - "THE LONG BEAT", the NYMP, Danny Quiñones, Mulcahy, Teddy Boyce and "Smoke" are original fictional names. The project is not affiliated with any existing game, publisher or police department.
