@@ -29,7 +29,9 @@ void main(){
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = aSize * uScale / max(0.5, -mv.z);
   gl_Position = projectionMatrix * mv;
-  vAlpha = aAlpha * smoothstep(14.0, 26.0, -mv.z); vColor = aColor; vFog = clamp(-mv.z / 260.0, 0.0, 1.0);
+  float dist = -mv.z;
+  vAlpha = aAlpha * smoothstep(0.45, 1.4, dist) * (1.0 - smoothstep(90.0, 150.0, dist));
+  vColor = aColor; vFog = clamp(dist / 260.0, 0.0, 1.0);
 }`;
 const P_FS = `
 uniform sampler2D uMap; varying float vAlpha; varying vec3 vColor; varying float vFog;
@@ -51,7 +53,12 @@ export class StylizedMaterials {
     }
     if (!m.userData.adopted && m.userData.paintMask) { paintMaskPatch(m); useEnv(m, 1.1); }
     if (!m.userData.adopted && /glass/i.test(m.name)) useEnv(m, 1.3);
-    if (!m.userData.adopted) { if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) this.look.patchMaterial(m, {}); m.userData.adopted = true; }
+    if (!m.userData.adopted) {
+      const person = /body|skin|hair|eye|brow|lash|garment|suit|shoe|cloth|shirt|pant/i.test(m.name || '');
+      if (person) m.userData.rim = true;
+      if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) this.look.patchMaterial(m, person ? { rim: true } : {});
+      m.userData.adopted = true;
+    }
     return m;
   }
   // Era switch for signage: swaps storefront/billboard atlases on the shared materials (layout unchanged).
@@ -85,19 +92,19 @@ export class StylizedMaterials {
         const m = S({ map: f.map, emissiveMap: f.emis, emissive: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0 });
         if (o.style === 'modern') { m.roughness = 0.35; m.metalness = 0.3; }
         if (FACADE_PHOTO[o.style]) detailPatch(m, { key: FACADE_PHOTO[o.style], mode: 'facade', rep: [f.mw, f.mh], normalScale: 0.7, strength: 0.5 });
-        return lit(m, { windows: { cols: f.cols, rows: f.rows, litFrac: o.style === 'modern' || o.style === 'deco' ? this.officeFrac : this.litFrac } });
+        return lit(m, { graze: true, windows: { cols: f.cols, rows: f.rows, litFrac: o.style === 'modern' || o.style === 'deco' ? this.officeFrac : this.litFrac } });
       }
-      case 'store': return lit(S({ map: T.store.map, emissiveMap: T.store.emis, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.7 }));
-      case 'shopSign': return lit(S({ map: T.shopSigns.map, emissiveMap: T.shopSigns.emis, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.55, metalness: 0.05 }));
+      case 'store': return lit(S({ map: T.store.map, emissiveMap: T.store.emis, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.7 }), { graze: true });
+      case 'shopSign': return lit(S({ map: T.shopSigns.map, emissiveMap: T.shopSigns.emis, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.55, metalness: 0.05 }), { graze: true });
       case 'interior': return lit(S({ map: T.interiors, emissiveMap: T.interiors, emissive: 0xffffff, emissiveIntensity: 0.15, vertexColors: true, roughness: 0.85 }));
       case 'glass': { const m = S({ color: 0x0c1216, transparent: true, opacity: 0.38, roughness: 0.03, metalness: 0.95, depthWrite: false }); m.userData.envK = 1.6; return lit(useEnv(m, 1.6)); }
       case 'gate': return lit(S({ map: T.gates, roughness: 0.45, metalness: 0.55 }));
       case 'winNeon': return B({ map: T.winNeon, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       case 'roof': return lit(PHOTO.ready ? detailPatch(S({ color: 0x9a948c, vertexColors: true, roughness: 1 }), { key: 'roof', mode: 'world', strength: 0.5 }) : S({ map: T.roof, vertexColors: true, roughness: 1 }));
       case 'trim': return lit(S({ vertexColors: true, roughness: 0.85 }));
-      case 'sidewalk': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0x8a847c, vertexColors: true, roughness: 0.9 }), { key: 'pavement', mode: 'world', wet: true, normalScale: 0.8, strength: 0.55 }), 0.28), 0.45) : S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
+      case 'sidewalk': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0x6c6760, vertexColors: true, roughness: 0.82 }), { key: 'pavement', mode: 'world', wet: true, normalScale: 0.8, strength: 0.55 }), 0.42), 0.38) : S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
       case 'grass': return lit(S({ map: T.grass, vertexColors: true, roughness: 1 }), { foliage: 'grass' });
-      case 'road': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0xb0aaa2, roughness: 0.85, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, normalScale: 0.9, strength: 0.6 }), 1.25), 0.22) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
+      case 'road': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0x6e6a64, roughness: 0.78, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, normalScale: 0.9, strength: 0.6 }), 1.05), 0.18) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
       case 'mark': return lit(S({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       case 'graffiti': return lit(S({ map: T.graffiti, transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       case 'neon': return B({ vertexColors: true, toneMapped: false });
@@ -152,9 +159,9 @@ export class StylizedMaterials {
   update(night) {
     const c = (k) => this.cache.get(k);
     const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
-    if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.55) * sk;
-    if (c('shopSign')) c('shopSign').emissiveIntensity = night * 1.7 * sk;
-    if (c('interior')) c('interior').emissiveIntensity = (0.24 + night * 0.86) * sk;
+    if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.82) * sk;
+    if (c('shopSign')) c('shopSign').emissiveIntensity = night * 1.85 * sk;
+    if (c('interior')) c('interior').emissiveIntensity = (0.24 + night * 1.08) * sk;
     c('winNeon')?.color.setScalar((0.6 + night * 2.2) * nk);
     if (c('billboard')) c('billboard').emissiveIntensity = night * 0.6;
     c('neon')?.color.setScalar((0.4 + night * 1.7) * nk);

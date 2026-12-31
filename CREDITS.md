@@ -15,6 +15,18 @@
 - **Skin tones** for the cast: the Monk Skin Tone Scale by Dr. Ellis Monk and Google, CC BY 4.0 (https://skintone.google/). Used to pick the skin colours.
 - **Map data**: © OpenStreetMap contributors, available under the Open Database License (ODbL), https://www.openstreetmap.org/copyright. The East New York streets, building footprints/heights, shops, parks and elevated lines are built from it (`tools/fetch-osm.sh`, `tools/build-osm.mjs` → `public/maps/eny.json`). Shop names are replaced with period generic signs.
 - **1985 street assets** (`public/models/nyc1985/`): tevy City Taxi (CC0, https://tevy.dev/models/city-taxi), repainted as the 1985 cab and patrol sedan; Grab3D newspaper stand and fire hydrant (CC0), re-exported as `news_box.glb` and `hydrant.glb`; RTS-style bus, coin meter, payphone, and wire basket built in Blender for this project.
+- **Night-street reference photographs** (`docs/references/frames/`):
+  - Billie Grace Ward, *Rainy Sidewalk, Lincoln Center* and *Rainy Night*, CC BY 2.0, via Wikimedia Commons.
+  - Bruce Emmerling, *A night street scene in NYC*, CC BY-SA 4.0, via Wikimedia Commons.
+- **Night lighting board** (`docs/references/board/`, `board_01`–`board_14`). Full Commons pages are in `docs/references/board/SOURCES.md`.
+  - Angelo DeSantis, *New York night during a break in the rain*, CC BY 2.0.
+  - Anyasiberia, *After the rain is over*, CC BY-SA 4.0.
+  - Eden, Janine and Jim, *Wet 23rd Street*, *Rainy Avenue A*, *On Avenue A*, *First Avenue Rain on the night between August 6-7*, *East Seven Deli*, *East 13th Street Night* and *7th & B*, CC BY 2.0.
+  - Ron Kiley, *Steamy Pike Street*, CC BY 2.0.
+  - Steven Pisano, *Chinatown Near Midnight*, CC BY 2.0.
+  - spurekar, *Corner Bodega*, CC BY 2.0.
+  - Paul Sableman, *Orange Light in Manhattan*, CC BY 2.0.
+  - TedQuackenbush, *West 42nd Street New York City-June 20, 1984*, CC BY-SA 3.0.
 - **Everything else is procedural and original to this project.** That covers facade layouts, storefront and neon signs, graffiti, fire escapes, stoops, props, the sky, rain, particles and all sound (WebAudio synthesis).
 - No Rockstar assets and no re3/reVC/OpenRW code are used.
 - "THE LONG BEAT", the NYMP, Danny Quiñones, Mulcahy, Teddy Boyce and "Smoke" are original fictional names. The project is not affiliated with any existing game, publisher or police department.

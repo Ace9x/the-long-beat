@@ -325,9 +325,9 @@ function storefronts(era = 1985) {
       for (let row = 0; row < 5; row++) { // back-wall shelving, small goods
         const rh = (gh * 0.62 - 8) / 5, ry = wy + 6 + row * rh;
         g.fillStyle = '#2a2622'; g.fillRect(gx + 4, ry + rh - 1.5, gw - 8, 1.2);
-        for (let x = gx + 6; x < gx + gw - 8; x += rr(2.2, 4.2)) { g.fillStyle = `hsl(${rr(0, 360) | 0},${rr(10, 45) | 0}%,${rr(22, 52) | 0}%)`; const hh = rr(rh * 0.35, rh * 0.8); g.fillRect(x, ry + rh - 1.5 - hh, rr(1.4, 3.2), hh); }
+        for (let x = gx + 6; x < gx + gw - 8; x += rr(2.2, 4.2)) { g.fillStyle = `hsl(${rr(16, 46) | 0},${rr(10, 28) | 0}%,${rr(22, 46) | 0}%)`; const hh = rr(rh * 0.35, rh * 0.8); g.fillRect(x, ry + rh - 1.5 - hh, rr(1.4, 3.2), hh); }
       }
-      for (let k = 0; k < 6; k++) { g.fillStyle = `hsl(${rr(0, 360) | 0},${rr(15, 50) | 0}%,${rr(25, 50) | 0}%)`; g.fillRect(gx + rr(4, gw - 20), wy + gh * 0.62 - rr(3, 9), rr(6, 14), rr(3, 9)); } // window display
+      for (let k = 0; k < 6; k++) { g.fillStyle = `hsl(${rr(18, 48) | 0},${rr(12, 30) | 0}%,${rr(24, 46) | 0}%)`; g.fillRect(gx + rr(4, gw - 20), wy + gh * 0.62 - rr(3, 9), rr(6, 14), rr(3, 9)); } // window display
       m.drawImage(c, gx * texK, wy * texK, gw * texK, gh * texK, gx, wy, gw, gh); // lit interior glows in its own colours
       m.fillStyle = 'rgba(255,214,150,0.22)'; m.fillRect(gx, wy, gw, gh);
       // glass: sky/street reflection streaks

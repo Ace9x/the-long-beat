@@ -1,0 +1,12 @@
+{
+  "luma230_max": 3,
+  "glare_max": 1,
+  "luma230_slack": 0.4,
+  "glare_slack": 0.2,
+  "median_slack": 8,
+  "baseline": {
+    "onfoot.png": { "median_luma": 41.9, "pct_luma_gt_230": 0.44, "largest_glare_pct": 0.27 },
+    "curb.png": { "median_luma": 58.4, "pct_luma_gt_230": 0.22, "largest_glare_pct": 0.11 },
+    "drive.png": { "median_luma": 53.3, "pct_luma_gt_230": 0.34, "largest_glare_pct": 0.18 }
+  }
+}

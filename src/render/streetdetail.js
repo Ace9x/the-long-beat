@@ -116,6 +116,7 @@ export class StreetDetail {
       this.group.add(mesh);
     }
     this.steamAt = [[px + 2.6, pz + 0.4], [px - 3.5, pz + 4.2]];
+    this.steamSeeded = false;
     const spill = [
       [px + 8.5, 2.4, pz - 6.0, 0xffb060],
       [px - 7.5, 2.4, pz - 4.0, 0xff6a4a],
@@ -163,6 +164,19 @@ export class StreetDetail {
     this.placed = true;
     this.placing = false;
   }
+  seedSteam() {
+    if (!this.steamAt || !this.g.fx) return;
+    for (const [x, z] of this.steamAt) {
+      for (let i = 0; i < 10; i++) {
+        const t = i / 9;
+        const y = 0.2 + t * 4.2;
+        const life = 6.2 - t * 2.4;
+        const s0 = 1.05 + t * 1.35, s1 = s0 + 1.5;
+        this.g.fx.steam.emit(x + (t - 0.5) * 0.28, y, z + (0.5 - t) * 0.18, 0.04, 0.7, -0.03, life, s0, s1, 1.0, 0.56, 0.18, 0.30 - t * 0.10, 0.2, -0.015);
+      }
+    }
+    this.g.fx.steam.update(0.05);
+  }
   update(night, rain) {
     this.place();
     const lamps = this.g.city?.lamps || [];
@@ -189,8 +203,13 @@ export class StreetDetail {
     }
     for (let i = used; i < this.shafts.length; i++) this.shafts[i].visible = false;
     if (want && this.steamAt && this.g.fx) {
+      if (!this.steamSeeded) { this.seedSteam(); this.steamSeeded = true; }
       for (const [x, z] of this.steamAt) {
-        if (Math.random() < 0.35) this.g.fx.steam.emit(x, 0.15, z, (Math.random() - 0.5) * 0.3, 1.1, (Math.random() - 0.5) * 0.3, 4.5, 0.7, 3.0, 0.82, 0.8, 0.76, 0.09, 0.22, -0.04);
+        const wobble = Math.sin((this.g.time || 0) * 1.7 + x) * 0.12;
+        // board_02 / board_04: steam near a lamp takes the sodium colour
+        this.g.fx.steam.emit(x, 0.18, z, wobble, 1.35, -wobble * 0.6, 6.8, 1.15, 3.1, 1.0, 0.56, 0.18, 0.32, 0.22, -0.02);
+        this.g.fx.steam.emit(x + 0.16, 1.15, z - 0.12, -wobble * 0.5, 1.15, wobble, 5.8, 1.45, 3.4, 1.0, 0.64, 0.24, 0.24, 0.2, -0.015);
+        this.g.fx.steam.emit(x - 0.14, 2.3, z + 0.1, wobble * 0.4, 0.95, -wobble, 5.2, 1.7, 3.7, 1.0, 0.70, 0.30, 0.18, 0.18, -0.012);
       }
     }
   }

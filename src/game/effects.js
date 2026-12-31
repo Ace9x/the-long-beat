@@ -22,6 +22,7 @@ export class Particles {
     const p = this.p[k];
     Object.assign(p, { life, max: life, vx, vy, vz, s0, s1, a, drag, grav });
     this.pos.set([x, y, z], k * 3); this.col.set([r, gg, b], k * 3);
+    this.size[k] = s0; this.alpha[k] = a * 0.55;
   }
   update(dt) {
     for (let k = 0; k < this.n; k++) {
@@ -33,7 +34,8 @@ export class Particles {
       p.vx *= dr; p.vy = p.vy * dr - p.grav * dt; p.vz *= dr;
       this.pos[k * 3] += p.vx * dt; this.pos[k * 3 + 1] += p.vy * dt; this.pos[k * 3 + 2] += p.vz * dt;
       this.size[k] = p.s0 + (p.s1 - p.s0) * t;
-      this.alpha[k] = p.a * Math.sin(Math.min(1, t * 4) * Math.PI / 2) * (1 - t);
+      const rise = Math.sin(Math.min(1, t * 4) * Math.PI / 2);
+      this.alpha[k] = p.a * (0.55 + 0.45 * rise) * (1 - t);
     }
     for (const a of ['position', 'aSize', 'aAlpha', 'aColor']) this.geo.attributes[a].needsUpdate = true;
   }
@@ -88,7 +90,9 @@ export class Effects {
       if (Math.random() < dt * (v.stack ? 9 : 5)) {
         const y = v.stack ? 1.9 : 0.1, w = 0.25 + Math.sin(this.ventT * 0.3) * 0.15;
         const c = 0.75 + night * 0.1;
-        this.steam.emit(v.x + (Math.random() - 0.5) * 0.4, y, v.z + (Math.random() - 0.5) * 0.4, w + (Math.random() - 0.5) * 0.4, 1.3 + Math.random(), (Math.random() - 0.5) * 0.4, 5 + Math.random() * 2, 0.8, 3.4, c, c * 0.97, c * 0.94, 0.1, 0.25, -0.05);
+        // board_02 / board_04: night steam beside a lamp takes the sodium colour
+        const r = night > 0.35 ? 1.0 : c, gg = night > 0.35 ? 0.62 : c * 0.97, b = night > 0.35 ? 0.28 : c * 0.94;
+        this.steam.emit(v.x + (Math.random() - 0.5) * 0.4, y, v.z + (Math.random() - 0.5) * 0.4, w + (Math.random() - 0.5) * 0.4, 1.3 + Math.random(), (Math.random() - 0.5) * 0.4, 5 + Math.random() * 2, 0.8, 3.4, r, gg, b, night > 0.35 ? 0.18 : 0.1, 0.25, -0.05);
       }
     }
   }
