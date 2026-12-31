@@ -1,0 +1,20 @@
+// Before shots from the real live game build, not the isolated reconstruction.
+import { chromium } from 'playwright';
+import fs from 'fs';
+const base = process.argv[2] || 'http://localhost:4185/';
+const out = process.argv[3] || 'screenshots/realism';
+fs.mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+page.on('pageerror', e => console.log('ERR', e.message));
+await page.goto(base + '?quality=high&map=grid');
+await page.waitForFunction(() => window.__dbg && window.__game.frames > 1, null, { timeout: 180000 });
+await page.evaluate(`__game.manual = true; __dbg.start(false); __dbg.weather('rain'); __dbg.hour(22.4); __dbg.cam(2.4, 0.08); __dbg.step(90); document.getElementById('hud').classList.add('hidden');`);
+await page.waitForTimeout(200);
+await page.screenshot({ path: `${out}/live_before_onfoot.png` });
+await page.evaluate(`__dbg.cam(0.35, 0.2); __dbg.step(16)`);
+await page.screenshot({ path: `${out}/live_before_curb.png` });
+await page.evaluate(`__dbg.enterNearest(); __dbg.key('KeyW'); __dbg.step(80)`);
+await page.screenshot({ path: `${out}/live_before_drive.png` });
+console.log('live before saved');
+await browser.close();

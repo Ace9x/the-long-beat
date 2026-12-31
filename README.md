@@ -19,6 +19,8 @@ npm run preview               # serves dist/ on http://localhost:4185 (fixed por
 ```
 `dist/` is fully static, so any static server works (e.g. `npx serve dist`). Chrome or Edge is recommended.
 
+Isolated realism test, not used by the playable game: open `realism.html?look=real` or `realism.html?look=current`. Notes and screenshots are in `REALISM_TEST.md`.
+
 ## Controls
 | Key | On foot | In car |
 |---|---|---|
