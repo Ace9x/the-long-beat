@@ -28,14 +28,12 @@ const GradeShader = {
         c = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
       } else c = texture2D(tDiffuse, uv).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(l), c, mix(uSat, 0.62, uNight));
+      c = mix(vec3(l), c, mix(uSat, 1.05, uNight));
       c = (c - 0.5) * uContrast + 0.5;
       // night split-tone: shadows sink to blue-black, lit areas stay warm
       float sh = 1.0 - smoothstep(0.02, 0.55, l);
-      float mid = 1.0 - smoothstep(0.08, 0.5, l);
-      c = mix(c, c * vec3(0.71, 0.84, 1.15), uNight * mid * 0.68);
-      c = mix(c, c * vec3(0.66, 0.82, 1.18) + vec3(0.0, 0.006, 0.022), uNight * sh * 0.75);
-      c.b = max(c.b, min(c.r, c.g) * 0.28 * uNight);
+      c = mix(c, c * vec3(0.72, 0.84, 1.16) + vec3(0.0, 0.004, 0.018), uNight * sh * 0.62);
+      c.b = max(c.b, min(c.r, c.g) * 0.18 * uNight);
       c = c * uGain + uLift * (1.0 - c);
       float v = smoothstep(0.85, 0.25, length((uv - 0.5) * vec2(1.25, 1.0)));
       c *= mix(1.0 - uVignette, 1.0, v);

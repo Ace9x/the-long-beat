@@ -107,6 +107,7 @@ export class StylizedMaterials {
       case 'lampBulb': return B({ color: 0xffc070, toneMapped: false });
       case 'signalBulb': return B({ toneMapped: false });
       case 'lampHalo': return new THREE.PointsMaterial({ map: T.glow, color: 0xff9a40, size: 9, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+      case 'lampShaft': return new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
       case 'subwayGlobe': return B({ color: 0x7dff9a, toneMapped: false });
       case 'callBox': return lit(S({ vertexColors: true, roughness: 0.6, metalness: 0.2 }));
       case 'callBoxLamp': return B({ color: 0xffd080, toneMapped: false });
@@ -153,7 +154,7 @@ export class StylizedMaterials {
     const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
     if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.55) * sk;
     if (c('shopSign')) c('shopSign').emissiveIntensity = night * 1.35 * sk;
-    if (c('interior')) c('interior').emissiveIntensity = (0.16 + night * 0.62) * sk;
+    if (c('interior')) c('interior').emissiveIntensity = (0.2 + night * 0.72) * sk;
     c('winNeon')?.color.setScalar((0.6 + night * 2.2) * nk);
     if (c('billboard')) c('billboard').emissiveIntensity = night * 0.6;
     c('neon')?.color.setScalar((0.35 + night * 1.4) * nk);

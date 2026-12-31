@@ -24,6 +24,7 @@ import { setLook } from './registry.js';
 import { ENV, WET } from './photo.js';
 import { Rain, Snow } from './rain.js';
 import { PlanarReflection, REFL } from './reflect.js';
+import { StreetDetail } from './streetdetail.js';
 
 export class StylizedLook {
   constructor(game) {
@@ -97,7 +98,9 @@ export class StylizedLook {
     old?.dispose();
   }
   render(dt) {
-    window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.22;
+    window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.11;
+    this.detail ||= new StreetDetail(this.g);
+    this.detail.update(this.sky.night, this.g.env?.cur?.rain || 0);
     const q = this.g.settings.quality, wet = WET.value;
     if (q !== 'low' && this.g.settings.reflections !== false) { this.refl ||= new PlanarReflection(this.renderer); this.refl.render(this.g.scene, this.g.camera, wet, q === 'high' ? 1 : 2); }
     else REFL.on.value = 0;
