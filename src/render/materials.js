@@ -171,7 +171,7 @@ export class StylizedMaterials {
     const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
     if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.82) * sk;
     if (c('shopSign')) c('shopSign').emissiveIntensity = night * 0.78 * sk;
-    if (c('interior')) c('interior').emissiveIntensity = (0.38 + night * 1.55) * sk;
+    if (c('interior')) c('interior').emissiveIntensity = (0.30 + night * 1.08) * sk;
     c('winNeon')?.color.setScalar((0.6 + night * 2.2) * nk);
     if (c('billboard')) c('billboard').emissiveIntensity = night * 0.6;
     c('neon')?.color.setScalar((0.4 + night * 1.7) * nk);

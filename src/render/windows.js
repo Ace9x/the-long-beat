@@ -89,10 +89,10 @@ export function patchWindowGlass(mat) {
           float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
           float facing = clamp(dot(normalize(cameraPosition - vWinW), normalize(nW)), 0.0, 1.0);
           float recess = mix(0.045, 0.13, 1.0 - facing); // grazing views sink deeper into the jamb
-          interior *= mix(0.05, 1.0, smoothstep(0.0, recess, edge));
-          interior *= mix(0.22, 1.0, smoothstep(0.0, 0.16, uv.y)); // lintel shade
-          interior *= mix(0.55, 1.0, smoothstep(0.0, 0.10, 1.0 - uv.y)); // sill shade
-          interior *= mix(0.62, 1.0, facing); // rooms fall off when the opening is seen edge-on
+          interior *= mix(0.10, 1.0, smoothstep(0.0, recess, edge));
+          interior *= mix(0.32, 1.0, smoothstep(0.0, 0.14, uv.y)); // lintel shade
+          interior *= mix(0.62, 1.0, smoothstep(0.0, 0.09, 1.0 - uv.y)); // sill shade
+          interior *= mix(0.78, 1.0, facing); // rooms fall off when the opening is seen edge-on
           return interior;
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

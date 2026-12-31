@@ -137,9 +137,9 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
       const px = ax + dx * (t + jitter) + nx * out, pz = az + dz * (t + jitter) + nz * out;
       const s = hash(seed0 * 3.1 + f * 11.7 + k * 5.3);
       let mode = 0; // dark
-      if (s > 0.40) mode = 1; // warm
-      else if (s > 0.28) mode = 2; // TV blue
-      else if (s > 0.16) mode = 3; // curtained
+      if (s > 0.30) mode = 1; // warm
+      else if (s > 0.20) mode = 2; // TV blue
+      else if (s > 0.12) mode = 3; // curtained
       const blinds = hash(seed0 + f * 4 + k) > 0.72 ? 1 : 0;
       const room = hash(seed0 + k * 8 + f);
       kit.add('frame', px, y, pz, yaw, ww, wh, 1);

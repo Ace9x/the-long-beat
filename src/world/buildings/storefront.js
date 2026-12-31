@@ -42,9 +42,9 @@ export function shopfront(gb, tr, e, t0, t1, sign, R) {
     tr.quad([a[0], 0.02, a[1]], [b[0], 0.02, b[1]], [c[0], 0.02, c[1]], [d[0], 0.02, d[1]], [0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1], [0.32, 0.29, 0.26]); }
   { const mid = (g0 + g1) * 0.5;
     const fa = P(g0 + 0.2, -0.35), fb = P(g1 - 0.2, -0.35), fc2 = P(g1 - 0.2, -0.55), fd = P(g0 + 0.2, -0.55);
-    ig.quad([fa[0], top - 0.08, fa[1]], [fd[0], top - 0.08, fd[1]], [fc2[0], top - 0.08, fc2[1]], [fb[0], top - 0.08, fb[1]], [0, -1, 0], [iu + 0.04, iv + IV * 0.96, iu + 0.04, iv + IV * 0.94, iu + IU - 0.04, iv + IV * 0.94, iu + IU - 0.04, iv + IV * 0.96], [1.42, 1.48, 1.28]);
+    ig.quad([fa[0], top - 0.08, fa[1]], [fd[0], top - 0.08, fd[1]], [fc2[0], top - 0.08, fc2[1]], [fb[0], top - 0.08, fb[1]], [0, -1, 0], [iu + 0.04, iv + IV * 0.96, iu + 0.04, iv + IV * 0.94, iu + IU - 0.04, iv + IV * 0.94, iu + IU - 0.04, iv + IV * 0.96], [1.18, 1.22, 1.08]);
     const tubeA = P(g0 + 0.25, -0.42), tubeB = P(g1 - 0.25, -0.42), tubeC = P(g1 - 0.25, -0.50), tubeD = P(g0 + 0.25, -0.50);
-    ig.quad([tubeA[0], top - 0.05, tubeA[1]], [tubeD[0], top - 0.05, tubeD[1]], [tubeC[0], top - 0.05, tubeC[1]], [tubeB[0], top - 0.05, tubeB[1]], [0, -1, 0], [iu + 0.06, iv + IV * 0.97, iu + 0.06, iv + IV * 0.95, iu + IU - 0.06, iv + IV * 0.95, iu + IU - 0.06, iv + IV * 0.97], [1.62, 1.70, 1.48]);
+    ig.quad([tubeA[0], top - 0.05, tubeA[1]], [tubeD[0], top - 0.05, tubeD[1]], [tubeC[0], top - 0.05, tubeC[1]], [tubeB[0], top - 0.05, tubeB[1]], [0, -1, 0], [iu + 0.06, iv + IV * 0.97, iu + 0.06, iv + IV * 0.95, iu + IU - 0.06, iv + IV * 0.95, iu + IU - 0.06, iv + IV * 0.97], [1.28, 1.34, 1.16]);
     tr.obox(e.ax, e.az, e.dx, e.dz, g0 + 0.18, g0 + 0.55, -D + 0.08, -D + 0.42, 0.7, 2.15, [0.42, 0.34, 0.24]);
     tr.obox(e.ax, e.az, e.dx, e.dz, g1 - 0.55, g1 - 0.18, -D + 0.08, -D + 0.42, 0.7, 2.15, [0.38, 0.30, 0.22]);
     tr.obox(e.ax, e.az, e.dx, e.dz, mid - 0.7, mid + 0.7, -1.15, -0.55, 0.62, 0.95, [0.36, 0.28, 0.2]);
