@@ -24,15 +24,27 @@
    }
   },
   "taxi": {
+   "1985": {
+    "url": "models/nyc1985/cab_1985.glb",
+    "taxiSign": false,
+    "paint": ["paint_body"]
+   },
    "*": {
-    "url": "models/cars/1990s-taxi.glb",
-    "taxiSign": false
+    "url": "models/nyc1985/cab_1985.glb",
+    "taxiSign": false,
+    "paint": ["paint_body"]
    }
   },
   "police": {
+   "1985": {
+    "url": "models/nyc1985/police_1985.glb",
+    "lightbar": false,
+    "paint": []
+   },
    "*": {
-    "url": "models/cars/1990s-police-car.glb",
-    "lightbar": false
+    "url": "models/nyc1985/police_1985.glb",
+    "lightbar": false,
+    "paint": []
    }
   },
   "wagon": {

@@ -95,9 +95,9 @@ export class StylizedMaterials {
       case 'winNeon': return B({ map: T.winNeon, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       case 'roof': return lit(PHOTO.ready ? detailPatch(S({ color: 0x9a948c, vertexColors: true, roughness: 1 }), { key: 'roof', mode: 'world', strength: 0.5 }) : S({ map: T.roof, vertexColors: true, roughness: 1 }));
       case 'trim': return lit(S({ vertexColors: true, roughness: 0.85 }));
-      case 'sidewalk': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0xb4aca2, vertexColors: true, roughness: 0.9 }), { key: 'pavement', mode: 'world', wet: true, normalScale: 0.8, strength: 0.55 }), 0.45), 0.45) : S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
+      case 'sidewalk': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0x8a847c, vertexColors: true, roughness: 0.9 }), { key: 'pavement', mode: 'world', wet: true, normalScale: 0.8, strength: 0.55 }), 0.28), 0.45) : S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
       case 'grass': return lit(S({ map: T.grass, vertexColors: true, roughness: 1 }), { foliage: 'grass' });
-      case 'road': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0xb0aaa2, roughness: 0.85, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, normalScale: 0.9, strength: 0.6 }), 1.0), 0.22) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
+      case 'road': return lit(PHOTO.ready ? useEnv(reflectPatch(detailPatch(S({ color: 0xb0aaa2, roughness: 0.85, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, normalScale: 0.9, strength: 0.6 }), 1.25), 0.22) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
       case 'mark': return lit(S({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       case 'graffiti': return lit(S({ map: T.graffiti, transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
       case 'neon': return B({ vertexColors: true, toneMapped: false });
@@ -106,8 +106,8 @@ export class StylizedMaterials {
       case 'props': return lit(S({ vertexColors: true, roughness: 0.7, metalness: 0.1 }), { foliage: 'trees' });
       case 'lampBulb': return B({ color: 0xffc070, toneMapped: false });
       case 'signalBulb': return B({ toneMapped: false });
-      case 'lampHalo': return new THREE.PointsMaterial({ map: T.glow, color: 0xff9a40, size: 9, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-      case 'lampShaft': return new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+      case 'lampHalo': return new THREE.PointsMaterial({ map: T.glow, color: 0xff9a40, size: 4.2, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+      case 'lampShaft': return new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.028, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
       case 'subwayGlobe': return B({ color: 0x7dff9a, toneMapped: false });
       case 'callBox': return lit(S({ vertexColors: true, roughness: 0.6, metalness: 0.2 }));
       case 'callBoxLamp': return B({ color: 0xffd080, toneMapped: false });
@@ -153,17 +153,17 @@ export class StylizedMaterials {
     const c = (k) => this.cache.get(k);
     const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
     if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.55) * sk;
-    if (c('shopSign')) c('shopSign').emissiveIntensity = night * 1.35 * sk;
-    if (c('interior')) c('interior').emissiveIntensity = (0.2 + night * 0.72) * sk;
+    if (c('shopSign')) c('shopSign').emissiveIntensity = night * 1.7 * sk;
+    if (c('interior')) c('interior').emissiveIntensity = (0.24 + night * 0.86) * sk;
     c('winNeon')?.color.setScalar((0.6 + night * 2.2) * nk);
     if (c('billboard')) c('billboard').emissiveIntensity = night * 0.6;
-    c('neon')?.color.setScalar((0.35 + night * 1.4) * nk);
-    c('neonSign')?.color.setScalar((0.35 + night * 1.55) * nk);
+    c('neon')?.color.setScalar((0.4 + night * 1.7) * nk);
+    c('neonSign')?.color.setScalar((0.4 + night * 1.85) * nk);
     c('lampBulb')?.color.setRGB(1, 0.7, 0.4).multiplyScalar(0.25 + night * 2.2);
-    if (c('lampHalo')) c('lampHalo').opacity = night * 0.12;
+    if (c('lampHalo')) c('lampHalo').opacity = night * 0.04;
     c('subwayGlobe')?.color.setRGB(0.4, 1, 0.55).multiplyScalar(0.4 + night * 1.5);
     c('callBoxLamp')?.color.setRGB(1, 0.8, 0.5).multiplyScalar(0.3 + night * 2);
-    this.litFrac.value = 0.22 + night * 0.18;
+    this.litFrac.value = 0.24 + night * 0.2;
     this.officeFrac.value = 0.15 + night * 0.45;
   }
 }

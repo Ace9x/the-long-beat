@@ -21,17 +21,18 @@ export function reflectPatch(m, k = 1) {
         if (uReflPass > 0.5) discard; // the ground never reflects itself
         if (uReflOn > 0.01) {
           vec2 ruv = clamp(vReflUv.xy / max(vReflUv.w, 0.0001), 0.001, 0.999);
-          ruv += (normal.xy - normalize(vNormal).xy) * 0.05;
-          float rough = clamp(roughnessFactor, 0.0, 1.0), spread = 0.002 + rough * 0.012;
-          vec3 rc = texture2D(tRefl, ruv).rgb * 0.36;
-          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, spread * 3.4), 0.001, 0.999)).rgb * 0.22;
-          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, spread * 3.4), 0.001, 0.999)).rgb * 0.22;
-          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, spread * 7.0), 0.001, 0.999)).rgb * 0.1;
-          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, spread * 7.0), 0.001, 0.999)).rgb * 0.1;
-          float puddle = smoothstep(0.22, 0.08, rough);
+          ruv += (normal.xy - normalize(vNormal).xy) * 0.07;
+          float rough = clamp(roughnessFactor, 0.0, 1.0), spread = 0.002 + rough * 0.016;
+          vec3 rc = texture2D(tRefl, ruv).rgb * 0.38;
+          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, spread * 2.4), 0.001, 0.999)).rgb * 0.2;
+          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, spread * 2.4), 0.001, 0.999)).rgb * 0.2;
+          rc += texture2D(tRefl, clamp(ruv + vec2(spread * 0.35, spread * 5.2), 0.001, 0.999)).rgb * 0.11;
+          rc += texture2D(tRefl, clamp(ruv - vec2(spread * 0.35, spread * 5.2), 0.001, 0.999)).rgb * 0.11;
+          float puddle = smoothstep(0.2, 0.05, rough);
+          float wetRoad = 1.0 - rough * 0.72;
           float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-          float fres = 0.05 + 0.8 * pow(1.0 - ndv, 3.0);
-          outgoingLight += rc * fres * puddle * uReflOn * uReflK * 0.85;
+          float fres = 0.06 + 0.94 * pow(1.0 - ndv, 3.6);
+          outgoingLight += rc * fres * uReflOn * uReflK * (wetRoad + puddle * 0.55);
         }
         #include <opaque_fragment>`);
   };

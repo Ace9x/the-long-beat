@@ -531,6 +531,7 @@ export class City {
     }
     for (const [k, { list, detail }] of inst) {
       const im = new THREE.InstancedMesh(this.PG[k], mat(k === 'callbox' ? 'callBox' : 'props'), list.length);
+      im.userData.propKey = k;
       list.forEach((m, i) => im.setMatrixAt(i, m));
       im.computeBoundingSphere();
       im.castShadow = k === 'tree' || k === 'wtower' || k === 'lamp';

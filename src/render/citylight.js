@@ -175,11 +175,12 @@ export function patchCityLight(mat, extra = {}) {
           float furn = back * step(0.22, hit.x) * step(hit.x, 0.48) * step(hit.y, 0.42);
           float lamp = back * step(0.62, hit.x) * step(hit.x, 0.78) * step(0.55, hit.y);
           float curtain = step(0.68, fract(h * 9.1)) * (0.55 + 0.45 * sin(f.x * 26.0)) * step(f.x, 0.42);
-          vec3 interior = wc * (0.28 + 0.72 * back);
-          interior *= 1.0 - furn * 0.55;
-          interior += wc * lamp * 0.35;
-          interior *= 1.0 - curtain * 0.5;
-          totalEmissiveRadiance = emissiveColor.rgb * lit * interior * uNight * (0.55 + 0.55 * h2) * 0.9;
+          float falloff = 0.55 + 0.45 * back;
+          vec3 interior = wc * falloff;
+          interior *= 1.0 - furn * 0.45;
+          interior += wc * lamp * 0.45;
+          interior *= 1.0 - curtain * 0.42;
+          totalEmissiveRadiance = emissiveColor.rgb * lit * interior * uNight * (0.7 + 0.45 * h2) * 1.15;
         #endif`);
     }
   };

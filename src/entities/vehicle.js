@@ -184,8 +184,8 @@ export function buildModelCarMesh(entry, type, color, era, T = null) {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = false;
     const nm = (o.name || '') + ' ' + (o.material?.name || '');
-    if (/(lightbar|beacon|siren).*red|red.*(lightbar|beacon)/i.test(nm)) o.material = red ||= mat('lightbarRed');
-    else if (/(lightbar|beacon|siren).*blue|blue.*(lightbar|beacon)/i.test(nm)) o.material = blue ||= mat('lightbarBlue');
+    if (/(lightbar|beacon|siren).*red|red.*(lightbar|beacon)|lamp_r/i.test(nm)) o.material = red ||= mat('lightbarRed');
+    else if (/(lightbar|beacon|siren).*blue|blue.*(lightbar|beacon)|lamp_b/i.test(nm)) o.material = blue ||= mat('lightbarBlue');
     else if (nameMatch(o, entry.headlights, RX.head)) o.material = headMat;
     else if (nameMatch(o, entry.taillights, RX.tail)) o.material = tailMat;
     else if (nameMatch(o, entry.paint, RX.paint)) o.material = bodyMat = adoptMaterial(o.material, { role: 'carPaint', color });
