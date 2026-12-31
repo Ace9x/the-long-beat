@@ -20,8 +20,10 @@ import {
   initStreetTextures,
 } from '../render/realism/streetGround.js';
 
-// Side-street width, curb to curb. Pass 1 used 16 m, which read as an avenue.
-const ROAD_W = 10.8, WALK = 3.5, LEN = 84, CURB = 0.15;
+// 11.0 m curb to curb: two 10 ft lanes plus two 8 ft parking lanes. Sidewalks 3.6 m.
+const ROAD_W = 11.0, WALK = 3.6, LEN = 84, CURB = 0.15;
+const CROSS_Z = -27;
+const FACADE_X = ROAD_W / 2 + WALK;
 
 function mesh(geo, mat, x, y, z, ry = 0) {
   const m = new THREE.Mesh(geo, mat);
@@ -130,10 +132,11 @@ function facadeYaw(side) {
 }
 
 const FACADES = {
-  brownstone: { w: 6.6, floors: 3, win: [1.05, 2.15] },
-  tenement: { w: 11.4, floors: 4, win: [1.15, 1.95] },
-  bodega: { w: 9.6, floors: 3, win: [1.15, 1.95] },
-  prewar: { w: 13.8, floors: 5, win: [1.15, 1.95] },
+  walkup_20: { w: 6.096, floors: 4, win: [0.95, 1.7] },
+  walkup_25: { w: 7.62, floors: 4, win: [0.95, 1.7] },
+  bodega_20: { w: 6.096, floors: 3, win: [0.95, 1.7] },
+  laundry_25: { w: 7.62, floors: 3, win: [0.95, 1.7] },
+  corner_25: { w: 7.62, floors: 4, win: [0.95, 1.7] },
 };
 
 function muteForeignSigns(scene, keepDeli) {
@@ -162,7 +165,7 @@ function muteForeignSigns(scene, keepDeli) {
 
 function batchVariant(src, placements) {
   const group = new THREE.Group();
-  const keepSign = placements[0]?.name === 'bodega';
+    const keepSign = /bodega|laundry|grocery/.test(placements[0]?.name || '');
   src.updateMatrixWorld(true);
   const rootInv = new THREE.Matrix4().copy(src.matrixWorld).invert();
   src.traverse(obj => {
@@ -191,8 +194,8 @@ function placeWindows(batch, placement, spec, depth) {
     for (let c = 0; c < cols; c++) {
       const local = new THREE.Vector3(
         -spec.w / 2 + (c + 0.5) * (spec.w / cols),
-        4.15 + f * 3.05 + 1.5,
-        depth / 2 + 0.03,
+        3.9 + f * 3.0 + 1.45,
+        0.04,
       );
       const world = local.applyQuaternion(quat).add(placement.pos);
       const m = new THREE.Matrix4().compose(world, quat, new THREE.Vector3(spec.win[0] / WINDOW_SIZE.w, spec.win[1] / WINDOW_SIZE.h, 1));
@@ -201,7 +204,7 @@ function placeWindows(batch, placement, spec, depth) {
   }
   // storefront panes
   for (const sx of [-spec.w * 0.26, spec.w * 0.26]) {
-    const local = new THREE.Vector3(sx, 1.7, depth / 2 + 0.04);
+    const local = new THREE.Vector3(sx, 1.7, 0.05);
     const world = local.applyQuaternion(quat).add(placement.pos);
     const m = new THREE.Matrix4().compose(world, quat, new THREE.Vector3(2.4 / WINDOW_SIZE.w, 2.2 / WINDOW_SIZE.h, 1));
     addWindowInstance(batch, m, world.clone().add(normal));
@@ -209,15 +212,17 @@ function placeWindows(batch, placement, spec, depth) {
 }
 
 async function addRealBuildings(root, loader) {
-  const names = ['prewar', 'tenement', 'brownstone', 'bodega', 'tenement', 'brownstone', 'prewar'];
-  const right = ['tenement', 'brownstone', 'prewar', 'tenement', 'bodega', 'brownstone', 'tenement'];
+  const names = ['walkup_25', 'walkup_20', 'bodega_20', 'walkup_25', 'laundry_25', 'walkup_20', 'corner_25', 'walkup_25', 'walkup_20'];
+  const right = ['walkup_20', 'laundry_25', 'walkup_25', 'bodega_20', 'walkup_20', 'walkup_25', 'corner_25', 'walkup_20', 'walkup_25'];
   const cache = {};
   async function pair(name) {
     if (!cache[name]) {
       const hi = await loadGltf(loader, `realism/models/${name}.glb`);
-      const lo = await loadGltf(loader, `realism/models/${name}_lod1.glb`);
-      muteForeignSigns(hi, name === 'bodega');
-      muteForeignSigns(lo, name === 'bodega');
+      let lo = hi;
+      try { lo = await loadGltf(loader, `realism/models/${name}_lod1.glb`); } catch (e) { lo = hi; }
+      const keep = name === 'bodega_20' || name === 'laundry_25' || name === 'corner_bodega' || name === 'corner_grocery';
+      muteForeignSigns(hi, keep);
+      if (lo) muteForeignSigns(lo, keep);
       cache[name] = { hi, lo };
     }
     return cache[name];
@@ -232,12 +237,14 @@ async function addRealBuildings(root, loader) {
     while (z < LEN / 2 - 1 && i < 20) {
       const name = list[i % list.length];
       const src = await pair(name);
-      const size = new THREE.Box3().setFromObject(src.hi).getSize(new THREE.Vector3());
-      const width = size.x;
-      const depth = size.z;
+      const width = FACADES[name].w;
+      const depth = 9.2;
       if (z + width > LEN / 2 + 0.5) break;
+      // Leave the cross-street mouth open around z = -27.
+      if (z < CROSS_Z + 6 && z + width > CROSS_Z - 6) { z = CROSS_Z + 6; continue; }
       const ry = facadeYaw(side);
-      const pos = new THREE.Vector3(side * (ROAD_W / 2 + WALK + depth / 2), 0, z + width / 2);
+      // Pivot is the street face, so the facade sits on the building line.
+      const pos = new THREE.Vector3(side * FACADE_X, 0, z + width / 2);
       const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0));
       placements.push({ name, side, pos, quat, depth, far: Math.abs(pos.z) > 26 });
       z += width;
@@ -246,6 +253,17 @@ async function addRealBuildings(root, loader) {
   }
   await row(-1, names);
   await row(1, right);
+  // 25 ft corner buildings: bodega on the left, grocery on the right, just past the cross-street mouth.
+  const cornerZ = CROSS_Z + 5.5 + 7.62 / 2;
+  for (const [name, side] of [['corner_bodega', -1], ['corner_grocery', 1]]) {
+    const src = await pair(name);
+    const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, facadeYaw(side), 0));
+    placements.push({
+      name, side, quat, depth: 9.2, far: false,
+      pos: new THREE.Vector3(side * FACADE_X, 0, cornerZ),
+    });
+    if (!FACADES[name]) FACADES[name] = { w: 7.62, floors: 3, win: [0.95, 1.7] };
+  }
 
   const windows = createWindowBatch(placements.length * 28);
   for (const name of Object.keys(FACADES)) {
@@ -297,16 +315,18 @@ async function addRealProps(root, loader) {
   const hydrant = await loadGltf(loader, 'realism/models/hydrant_us.glb');
   const bags = await loadGltf(loader, 'realism/models/bag_pile.glb');
   const mail = await loadGltf(loader, 'realism/models/mailbox.glb');
-  const meter = await loadGltf(loader, 'realism/models/parking_meter.glb');
-  const news = await loadGltf(loader, 'realism/models/newspaper_boxes.glb');
-  const phone = await loadGltf(loader, 'realism/models/payphone_1985.glb');
+  const meter = await loadGltf(loader, 'realism/models/coin_meter.glb');
+  const stop = await loadGltf(loader, 'realism/models/stop_sign.glb');
+  const news = await loadGltf(loader, 'realism/models/news_box.glb');
+  const phone = await loadGltf(loader, 'realism/models/payphone_open.glb');
   const manhole = await loadGltf(loader, 'realism/models/manhole_ph.glb');
   const drain = await loadGltf(loader, 'realism/models/storm_drain.glb');
   const dump = await loadGltf(loader, 'realism/models/dumpster.glb');
   const light = await loadGltf(loader, 'realism/models/traffic_light.glb');
   const scaffold = await loadGltf(loader, 'realism/models/scaffolding.glb');
   const vent = await loadGltf(loader, 'realism/models/steam_vent.glb');
-  const trash = await loadGltf(loader, 'realism/models/trashcan_ph.glb');
+  const trash = await loadGltf(loader, 'realism/models/wire_basket.glb');
+  const sign = await loadGltf(loader, 'realism/models/street_sign.glb');
 
   const curbL = -ROAD_W / 2 - 1.15;
   const curbR = ROAD_W / 2 + 1.15;
@@ -322,28 +342,50 @@ async function addRealProps(root, loader) {
     if (shadowSize) dropShadow(x, z, shadowSize[0], shadowSize[1]);
   };
   instanceProp(root, hydrant, [
-    [curbL, CURB, -7, 0.3], [curbR, CURB, 16, -0.2],
+    [-6.2, CURB, 3.4, 0.3], [6.2, CURB, 7.2, -0.2], [-6.2, CURB, CROSS_Z + 5.6, 0.2],
+    [-6.35, CURB, 12.4, 0.1], [-6.35, CURB, 9.6, 0.1],
   ]);
   instanceProp(root, bags, [
-    [curbR, CURB, 9, 0.4], [curbL, CURB, 21, -0.3],
+    [curbR, CURB, 9, 0.4], [-6.4, CURB, 14.2, -0.3], [curbR, CURB, -2, 0.2],
   ]);
   instanceProp(root, meter, [
-    [-ROAD_W / 2 - 0.4, CURB, -3, 0], [-ROAD_W / 2 - 0.4, CURB, 6, 0],
+    [-5.15, CURB, 5.4, 0], [-5.15, CURB, 0.6, 0], [-5.15, CURB, -4.2, 0],
+    [-5.15, CURB, 13.0, 0], [-5.15, CURB, 10.2, 0],
+    [5.15, CURB, 3.2, 0], [5.15, CURB, -1.4, 0], [5.15, CURB, 9.0, 0],
   ]);
   instanceProp(root, phone, [
-    [curbL, CURB, 12, Math.PI / 2], [curbR, CURB, -11, -Math.PI / 2],
+    [curbL, CURB, 12, Math.PI / 2], [curbR, CURB, -11, -Math.PI / 2], [curbL, CURB, -18, Math.PI / 2],
+  ]);
+  instanceProp(root, news, [
+    [-6.3, CURB, 4.6, Math.PI / 2], [-6.3, CURB, 5.1, Math.PI / 2], [-6.3, CURB, 5.6, Math.PI / 2],
+    [-6.35, CURB, 11.2, Math.PI / 2], [-6.35, CURB, 11.7, Math.PI / 2],
+    [6.3, CURB, 4.4, -Math.PI / 2], [6.3, CURB, 4.9, -Math.PI / 2],
+    [-6.4, CURB, CROSS_Z + 6.4, Math.PI / 2], [6.4, CURB, CROSS_Z - 6.4, -Math.PI / 2],
+  ]);
+  instanceProp(root, trash, [
+    [curbL, CURB, 3.5, 0], [curbR, CURB, -6, 0], [-6.4, CURB, 13.4, 0],
+  ]);
+  instanceProp(root, sign, [
+    [-FACADE_X + 0.3, CURB, CROSS_Z + 6.2, 0.2], [FACADE_X - 0.3, CURB, CROSS_Z - 6.2, Math.PI],
+  ]);
+  instanceProp(root, stop, [
+    [-6.0, CURB, CROSS_Z + 5.8, 0], [6.0, CURB, CROSS_Z - 5.8, Math.PI],
+  ]);
+  instanceProp(root, trash, [
+    [-6.3, CURB, CROSS_Z + 4.8, 0], [6.3, CURB, CROSS_Z - 4.8, 0],
+  ]);
+  instanceProp(root, phone, [
+    [-6.4, CURB, CROSS_Z + 7.2, Math.PI / 2],
   ]);
   instanceProp(root, manhole, [
     [0.8, 0.02, 4, 0], [-1.1, 0.02, -14, 0],
   ]);
   put(mail, curbR, CURB, 1.5, -Math.PI / 2, [0.8, 0.8]);
-  put(news, curbL, CURB, -16, Math.PI / 2, [1.6, 0.6]);
   put(drain, ROAD_W / 2 - 0.35, 0.02, -6, Math.PI / 2);
   put(dump, curbR + 0.7, CURB, -26, Math.PI, [2.2, 1.4]);
   put(light, -ROAD_W / 2 - 0.3, CURB, 30, Math.PI / 2);
   put(light, ROAD_W / 2 + 0.3, CURB, 30, -Math.PI / 2);
   put(scaffold, -(ROAD_W / 2 + WALK - 0.2), 0, -2, Math.PI / 2);
-  put(trash, curbL, CURB, 3.5, 0, [0.9, 0.9]);
   put(vent, 1.6, 0.02, -2, 0);
   dropShadow(curbL, -7, 0.7, 0.7);
   dropShadow(curbR, 16, 0.7, 0.7);
@@ -395,7 +437,10 @@ async function addCarsAndPeople(root, look) {
   const sedan80 = await loadGltf(loader, 'models/cars/1980s-sedan.glb');
   const wagon = await loadGltf(loader, 'models/cars/1980s-station-wagon.glb');
   const van = await loadGltf(loader, 'models/cars/1980s-van.glb');
-  const cab = await loadGltf(loader, 'realism/models/cab_1985.glb');
+  const checker = await loadGltf(loader, 'realism/models/checker_cab.glb');
+  const caprice = await loadGltf(loader, 'realism/models/caprice_cab.glb');
+  const nypd = await loadGltf(loader, 'realism/models/nypd_1985.glb');
+  const bus = await loadGltf(loader, 'realism/models/rts_bus.glb');
   const dannyG = await loader.loadAsync('models/cast/danny85.glb');
   const civG = await loader.loadAsync('models/cast/m_casual3.glb');
   const civ2G = await loader.loadAsync('models/cast/f_casual1.glb');
@@ -447,14 +492,16 @@ async function addCarsAndPeople(root, look) {
   };
 
   // Parked cars on both curbs. Grab3D cars face +Z; left curb faces -Z, right faces +Z.
-  const parkX = ROAD_W / 2 - 1.15;
+  const parkX = 4.45;
   const leftCars = [
-    [sedan80, '#6a1a1a', -28], [wagon, '#2c2a28', -20], [sedan70, '#1d2c44', -12],
-    [van, '#3a3a32', -3], [sedan80, '#4a4030', 8], [sedan70, '#2a1814', 18],
+    [checker, null, -22], [sedan80, '#6a1a1a', -14], [caprice, null, -6],
+    [wagon, '#2c2a28', 2], [checker, null, 10], [sedan70, '#1d2c44', 18],
+    [caprice, null, 26],
   ];
   const rightCars = [
-    [sedan70, '#243028', -24], [cab, null, 2], [sedan80, '#1a1a1c', -4],
-    [wagon, '#3a2a22', 6], [cab, null, 16], [sedan80, '#2a3040', 26],
+    [caprice, null, -20], [sedan70, '#243028', -12], [checker, null, -4],
+    [nypd, null, 4], [caprice, null, 12], [van, '#3a3a32', 20],
+    [checker, null, 28],
   ];
   const shadow = contactShadowMaterial();
   const park = (src, color, x, z, ry) => {
@@ -473,14 +520,42 @@ async function addCarsAndPeople(root, look) {
   const drive = prepCar(sedan80, '#1a2a4a');
   drive.position.set(1.5, 0, 10);
   root.add(drive);
+  const cityBus = prepCar(bus, null);
+  cityBus.traverse(n => {
+    if (!n.isMesh || !n.material) return;
+    const mats = Array.isArray(n.material) ? n.material : [n.material];
+    mats.forEach(m => { if (m && m.name === 'paint') m.color = new THREE.Color('#1d4f8a'); });
+  });
+  cityBus.position.set(-1.7, 0, -2);
+  cityBus.rotation.y = Math.PI;
+  root.add(cityBus);
+  const mover = prepCar(caprice, null);
+  mover.position.set(1.6, 0, 2.5);
+  root.add(mover);
+  drive.userData.movers = [cityBus, mover];
 
   const walkL = -(ROAD_W / 2 + 1.5);
   const walkR = ROAD_W / 2 + 1.6;
-  const p1 = prepHuman(dannyG); p1.position.set(walkL, CURB, 2.2); p1.rotation.y = 0.3; root.add(p1);
-  const p2 = prepHuman(civG, 1.76); p2.position.set(walkL - 0.6, CURB, 4.0); p2.rotation.y = 3.2; root.add(p2);
-  const p3 = prepHuman(copG); p3.position.set(walkR, CURB, -3.5); p3.rotation.y = -2.1; root.add(p3);
-  const p4 = prepHuman(civ2G, 1.68); p4.position.set(walkR - 0.2, CURB, 7.5); p4.rotation.y = 2.6; root.add(p4);
-  const p5 = prepHuman(civG, 1.8); p5.position.set(walkL + 0.3, CURB, -1.2); p5.rotation.y = 0.2; root.add(p5);
+  const p1 = prepHuman(dannyG); p1.position.set(walkL, CURB, 4.6); p1.rotation.y = 0.3; root.add(p1);
+  const p2 = prepHuman(civG, 1.76); p2.position.set(walkL - 0.45, CURB, 2.4); p2.rotation.y = 3.2; root.add(p2);
+  const p3 = prepHuman(copG); p3.position.set(walkR, CURB, 1.0); p3.rotation.y = -2.1; root.add(p3);
+  const p4 = prepHuman(civ2G, 1.68); p4.position.set(walkR - 0.2, CURB, 5.2); p4.rotation.y = 2.6; root.add(p4);
+  const p5 = prepHuman(civG, 1.8); p5.position.set(walkL + 0.3, CURB, -0.4); p5.rotation.y = 0.2; root.add(p5);
+  const extra = [
+    [civ2G, walkR, -2.2, 2.4, 1.7],
+    [dannyG, walkL, 7.2, 0.1, 1.78],
+    [civG, walkR, -6.5, -1.6, 1.74],
+    [copG, walkL, -4.2, 0.4, 1.8],
+    [civ2G, walkR, 8.4, 3.0, 1.66],
+    [civG, walkL, -8.0, 0.2, 1.72],
+    [copG, walkR, -9.5, 2.8, 1.8],
+  ];
+  for (const [gltf, x, z, ry, h] of extra) {
+    const p = prepHuman(gltf, h);
+    p.position.set(x, CURB, z);
+    p.rotation.y = ry;
+    root.add(p);
+  }
   drive.userData.mixers = mixers;
   return drive;
 }
@@ -492,6 +567,23 @@ async function addGround(root, look, reflection) {
     if (reflection) applyPlanar(roadMat, reflection);
     road = mesh(new THREE.PlaneGeometry(ROAD_W, LEN, 1, 1), roadMat, 0, 0.01, 0);
     road.rotation.x = -Math.PI / 2; road.castShadow = false;
+    const cross = mesh(new THREE.PlaneGeometry(42, 11, 1, 1), roadMat, 0, 0.012, CROSS_Z);
+    cross.rotation.x = -Math.PI / 2; cross.castShadow = false;
+    root.add(cross);
+    const paintX = lanePaintMaterial();
+    for (const z of [CROSS_Z - 4.2, CROSS_Z + 4.2]) {
+      for (let i = -4; i <= 4; i++) {
+        const bar = mesh(new THREE.PlaneGeometry(0.38, 3.0), paintX, i * 0.7, 0.028, z);
+        bar.rotation.x = -Math.PI / 2; bar.castShadow = false; root.add(bar);
+      }
+    }
+    // 12 ft corner radius pads and curb ramps at the four corners.
+    const curbMatEarly = await curbMaterial();
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const ramp = mesh(new THREE.BoxGeometry(1.4, 0.08, 1.4), curbMatEarly, sx * 6.3, 0.04, CROSS_Z + sz * 6.3);
+      ramp.castShadow = false;
+      root.add(ramp);
+    }
 
     const walkMat = await sidewalkMaterial();
     const slab = new THREE.BoxGeometry(1.15, CURB, 1.15);
@@ -502,6 +594,7 @@ async function addGround(root, look, reflection) {
     const dummy = new THREE.Object3D();
     let n = 0;
     for (let z = -LEN / 2 + 0.6; z < LEN / 2; z += 1.18) {
+      if (z > CROSS_Z - 5.5 && z < CROSS_Z + 5.5) continue;
       for (let x = 0.6; x < WALK; x += 1.18) {
         dummy.position.set(-(ROAD_W / 2 + x), CURB / 2, z);
         dummy.updateMatrix();
@@ -568,6 +661,11 @@ export async function buildStreet(scene, look, reflection, renderer) {
     update(dt, camera) {
       if (steam?.material?.uniforms?.uTime) steam.material.uniforms.uTime.value += dt;
       if (camera) updateWindowLod(root.userData.windows, camera);
+      const movers = driveCar?.userData.movers || [];
+      movers.forEach((car, i) => {
+        car.position.z -= dt * (i === 0 ? 4.5 : 6.5);
+        if (car.position.z < -36) car.position.z = 28;
+      });
     },
   };
 }
@@ -576,4 +674,8 @@ export const CAMERAS = {
   onfoot: { pos: [-6.55, 1.68, 7.2], look: [0.4, 1.45, -8] },
   curb: { pos: [-6.15, 1.66, 9.2], look: [-4.6, 1.35, 1.2] },
   drive: { pos: [1.35, 1.92, 16.6], look: [1.15, 1.15, -2] },
+  cab: { pos: [-0.4, 1.85, 14.8], look: [-4.45, 1.05, 10] },
+  meter: { pos: [-4.3, 1.35, 6.3], look: [-5.15, 1.15, 5.4] },
+  phone: { pos: [-5.3, 1.45, 13.1], look: [-6.55, 1.4, 12] },
+  news: { pos: [-5.1, 1.2, 7.6], look: [-6.3, 0.85, 6.7] },
 };

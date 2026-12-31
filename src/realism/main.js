@@ -132,7 +132,7 @@ function frame() {
     rain.update(dt, camera, 0.9, 1, new THREE.Color(1, 0.55, 0.22), 0.4);
     if (splash) splash.material.uniforms.uTime.value += dt;
     reflection.render(scene, camera, street.road);
-    post.motionAmt = camName === 'drive' ? 0.22 : 0.0;
+    post.motionAmt = camName === 'drive' && params.get('blur') !== '0' ? 0.22 : 0.0;
     post.render(dt);
   }
   if (!hideMeta) {

@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { InteriorMappingMaterial } from 'three-fenestra';
 
-const WIN_W = 1.12;
-const WIN_H = 1.92;
+const WIN_W = 1.05;
+const WIN_H = 1.75;
 
 export function createWindowBatch(count) {
   const rooms = new THREE.TextureLoader().load('realism/fenestra/rooms.webp');
