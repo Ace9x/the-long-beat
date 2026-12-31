@@ -19,8 +19,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = look === 'real' ? 0.72 : 1.12;
+renderer.toneMapping = look === 'real' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = look === 'real' ? 0.85 : 1.12;
 document.getElementById('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -57,12 +57,12 @@ async function setupCurrent() {
 }
 
 async function setupReal() {
-  scene.fog = new THREE.FogExp2(0x12141c, 0.014);
+  scene.fog = new THREE.FogExp2(0x0c1420, 0.016);
   skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), skyMaterial());
   scene.add(skyDome);
-  const hemi = new THREE.HemisphereLight(0x8aa0c8, 0x2a1c14, 0.38);
+  const hemi = new THREE.HemisphereLight(0x4e6a8c, 0x0a1016, 0.12);
   scene.add(hemi);
-  const moon = new THREE.DirectionalLight(0x9fb4ff, 0.22);
+  const moon = new THREE.DirectionalLight(0x7f94b8, 0.08);
   moon.position.set(-20, 40, 10);
   moon.castShadow = true;
   moon.shadow.mapSize.set(2048, 2048);
@@ -75,6 +75,13 @@ async function setupReal() {
   const hdr = await new RGBELoader().loadAsync('realism/hdri/cobblestone_street_night_1k.hdr');
   const env = pmrem.fromEquirectangular(hdr).texture;
   scene.environment = env;
+  scene.environmentIntensity = 0.25;
+  // Hidden cool fills keep the street readable without lifting the blacks.
+  for (const [x, z] of [[-6, -8], [6, 6], [0, 18]]) {
+    const fill = new THREE.PointLight(0x8aa0c4, 0.18, 14, 2);
+    fill.position.set(x, 3.2, z);
+    scene.add(fill);
+  }
   hdr.dispose(); pmrem.dispose();
 
   reflection = new StreetReflection(renderer);
@@ -122,10 +129,11 @@ function frame() {
     post.motionBlur = camName === 'drive' ? 0.35 : 0;
     post.render(dt, 1);
   } else {
-    rain.update(dt, camera, 0.9, 1, new THREE.Color(1, 0.55, 0.22), 0.4);
+    rain.update(dt, camera, 0.9, 1, new THREE.Color(0.55, 0.64, 0.78), 0.4);
     if (splash) splash.material.uniforms.uTime.value += dt;
+    street.root.traverse(o => { if (o.userData.steam) o.material.uniforms.uTime.value += dt * 0.35; });
     reflection.render(scene, camera, street.road);
-    post.motionAmt = camName === 'drive' ? 0.22 : 0.0;
+    post.motionAmt = 0.0;
     post.render(dt);
   }
   if (!hideMeta) {

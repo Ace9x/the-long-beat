@@ -8,16 +8,27 @@ export class StreetReflection {
     this.rt = null;
     this.bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     this.texMat = null;
+    this.frame = 0;
   }
   ensure(w, h) {
     if (this.rt && this.rt.width === w && this.rt.height === h) return;
     this.rt?.dispose();
     this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
-    this.rt.texture.minFilter = THREE.LinearFilter;
+    this.rt.texture.minFilter = THREE.LinearMipmapLinearFilter;
+    this.rt.texture.generateMipmaps = true;
+    this.rt.texture.wrapS = THREE.ClampToEdgeWrapping;
+    this.rt.texture.wrapT = THREE.ClampToEdgeWrapping;
   }
   render(scene, camera, ground) {
     const r = this.r, sz = r.getDrawingBufferSize(new THREE.Vector2());
-    this.ensure(Math.max(64, Math.round(sz.x * 0.6)), Math.max(64, Math.round(sz.y * 0.6)));
+    if (this.frame++ % 2 !== 0 && this.rt) {
+      if (this.texMat) {
+        this.texMat.uniforms.tRefl.value = this.rt.texture;
+        this.texMat.uniforms.uReflMat.value.copy(this.bias).multiply(this.cam.projectionMatrix).multiply(this.cam.matrixWorldInverse);
+      }
+      return;
+    }
+    this.ensure(Math.max(64, Math.round(sz.x * 0.33)), Math.max(64, Math.round(sz.y * 0.33)));
     camera.updateMatrixWorld();
     const p = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
     const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -52,11 +63,17 @@ export function applyPlanar(mat, reflection) {
       .replace('#include <opaque_fragment>', `
         {
           vec2 ruv = vReflUv.xy / max(vReflUv.w, 0.0001);
-          ruv += normal.xy * 0.035;
-          vec3 rc = texture2D(tRefl, ruv).rgb;
+          ruv = clamp(ruv + normal.xy * 0.015, 0.001, 0.999);
+          float blur = 0.003 + roughnessFactor * 0.012;
+          vec3 rc = texture2D(tRefl, ruv).rgb * 0.4;
+          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, blur * 2.2), 0.001, 0.999)).rgb * 0.2;
+          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, blur * 2.2), 0.001, 0.999)).rgb * 0.2;
+          rc += texture2D(tRefl, clamp(ruv + vec2(blur, 0.0), 0.001, 0.999)).rgb * 0.1;
+          rc += texture2D(tRefl, clamp(ruv - vec2(blur, 0.0), 0.001, 0.999)).rgb * 0.1;
+          float puddleOnly = puddleMask(vRoadWorld.xz);
           float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-          float fres = 0.08 + 0.92 * pow(1.0 - ndv, 3.0);
-          outgoingLight += rc * fres * 0.38 * (1.0 - roughnessFactor * 0.75);
+          float fres = 0.05 + 0.75 * pow(1.0 - ndv, 3.0);
+          outgoingLight += rc * fres * puddleOnly * 0.55;
         }
         #include <opaque_fragment>`);
   };

@@ -47,11 +47,13 @@ The realistic street is about 14 MB in `public/realism/`.
 
 ## Screenshots
 
-Same cameras, current look then realistic look:
+Before shots are the live game (`?quality=high&map=grid`, rain, 22:24). After shots are the isolated realism cameras in `cameras.json`.
 
-- On foot: `screenshots/realism/current_onfoot.png`, `screenshots/realism/real_onfoot.png`, `screenshots/realism/side_by_side_onfoot.png`
-- Curb: `screenshots/realism/current_curb.png`, `screenshots/realism/real_curb.png`, `screenshots/realism/side_by_side_curb.png`
-- Drive: `screenshots/realism/current_drive.png`, `screenshots/realism/real_drive.png`, `screenshots/realism/side_by_side_drive.png`
+- On foot: `screenshots/realism/live_before_onfoot.png`, `screenshots/realism/real_onfoot.png`, `screenshots/realism/side_by_side_onfoot.png`
+- Curb: `screenshots/realism/live_before_curb.png`, `screenshots/realism/real_curb.png`, `screenshots/realism/side_by_side_curb.png`
+- Drive: `screenshots/realism/live_before_drive.png`, `screenshots/realism/real_drive.png`, `screenshots/realism/side_by_side_drive.png`
+
+Measure with `python3 tools/realism/measure.py screenshots/realism/real_onfoot.png screenshots/realism/real_curb.png screenshots/realism/real_drive.png`.
 
 Short comparison clip, assembled from those stills: `screenshots/realism/realism_street_compare.mp4`.
 

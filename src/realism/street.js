@@ -8,9 +8,18 @@ import * as P from '../world/props.js';
 import {
   pbrSet, wetRoadMaterial, wetWalkMaterial, currentRoadMaterial, currentWalkMaterial,
   currentFacadeMaterial, currentWindowMaterial, currentPropMaterial, volumeConeMaterial,
-  markMaterial, sssPatch, upgradeCarPaint,
+  markMaterial, sssPatch, upgradeCarPaint, rainSplashMaterial,
+  interiorWindowMaterial, headlightMaterial,
 } from '../render/realism/materials.js';
+import cameras from '../../cameras.json';
 import { applyPlanar } from '../render/realism/reflect.js';
+import { loadTex } from '../render/realism/materials.js';
+
+let brickAo = null;
+function loadAo() {
+  brickAo ||= loadTex('realism/tex/brick_ao.webp', false);
+  return brickAo;
+}
 
 const ROAD_W = 16, WALK = 4.2, LEN = 78, CURB = 0.16;
 
@@ -77,11 +86,32 @@ async function loadGltf(loader, url) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
       if (!m) continue;
-      if (/interior|sign|lamplens/i.test(m.name || '')) {
-        m.emissive = m.emissive || new THREE.Color(0xffc078);
-        if (/sign/i.test(m.name)) m.emissive.set(0xff4422);
-        if (/lamplens/i.test(m.name)) m.emissive.set(0xffc070);
-        m.emissiveIntensity = /lamplens/i.test(m.name) ? 1.6 : 1.35;
+      if (/^brick$/i.test(m.name || '')) {
+        m.color = new THREE.Color(0x0c2238);
+        if (m.normalScale) m.normalScale.set(1.15, 1.15);
+        m.envMapIntensity = 0.28;
+        m.roughness = Math.max(m.roughness ?? 0.8, 0.78);
+        m.aoMap = loadAo();
+        m.aoMapIntensity = 0.8;
+      }
+      if (/^stone$/i.test(m.name || '')) m.color = new THREE.Color(0x4e5862);
+      if (/^trim$/i.test(m.name || '') || /^frame$/i.test(m.name || '')) m.color = new THREE.Color(0x3a4048);
+      if (/^sign/i.test(m.name || '')) {
+        m.emissive = m.emissive && m.emissive.getHex() ? m.emissive : new THREE.Color(0xff6030);
+        m.emissiveIntensity = 2.4;
+      }
+      if (/lamplens/i.test(m.name || '')) {
+        m.emissive = m.emissive || new THREE.Color(0xffb060);
+        m.emissiveIntensity = 3.2;
+      }
+      if (/^brick$/i.test(m.name || '') && o.geometry?.attributes?.uv && !o.geometry.attributes.uv2) {
+        o.geometry.setAttribute('uv1', o.geometry.attributes.uv);
+      }
+      if (/traffic-light_lens_red/i.test(m.name || '')) {
+        m.emissive = new THREE.Color(0xff2a1a); m.emissiveIntensity = 1.4;
+      }
+      if (/traffic-light_lens_green/i.test(m.name || '')) {
+        m.emissive = new THREE.Color(0x1dff6a); m.emissiveIntensity = 0.9;
       }
     }
   });
@@ -94,6 +124,91 @@ function cloneAt(src, x, y, z, ry = 0, s = 1) {
   return o;
 }
 
+function bodySize(src) {
+  const body = src.getObjectByName('body');
+  const box = new THREE.Box3().setFromObject(body || src);
+  return box.getSize(new THREE.Vector3());
+}
+
+function hideBuriedWindows(bld, spots) {
+  bld.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(bld.matrixWorld).invert();
+  bld.traverse(o => {
+    if (!o.isMesh) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    const name = mat?.name || '';
+    if (name === 'glass' || /^glass_/i.test(o.name)) {
+      const p = new THREE.Vector3();
+      o.getWorldPosition(p);
+      p.applyMatrix4(inv);
+      spots.push({ building: bld, local: p });
+      o.visible = false;
+    } else if (name === 'interior' || name === 'darkin' || /^in_/i.test(o.name) || o.name === 'shopin') {
+      o.visible = false;
+    }
+  });
+}
+
+function addWindowQuads(root, spots) {
+  if (!spots.length) return;
+  const geo = new THREE.PlaneGeometry(1.05, 1.85);
+  const lit = new Float32Array(spots.length);
+  const order = spots.map((_, i) => i).sort((a, b) => {
+    const ha = Math.sin(a * 12.9898 + 78.233) * 43758.5453;
+    const hb = Math.sin(b * 12.9898 + 78.233) * 43758.5453;
+    return (ha - Math.floor(ha)) - (hb - Math.floor(hb));
+  });
+  const litCount = Math.round(spots.length * 0.36);
+  for (let i = 0; i < litCount; i++) lit[order[i]] = 1;
+  geo.setAttribute('aLit', new THREE.InstancedBufferAttribute(lit, 1));
+  const meshWindows = new THREE.InstancedMesh(geo, interiorWindowMaterial(), spots.length);
+  meshWindows.castShadow = false;
+  meshWindows.receiveShadow = false;
+  const dummy = new THREE.Object3D();
+  const world = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const normal = new THREE.Vector3();
+  spots.forEach((spot, i) => {
+    spot.building.updateMatrixWorld(true);
+    world.copy(spot.local).applyMatrix4(spot.building.matrixWorld);
+    spot.building.getWorldQuaternion(quat);
+    normal.set(0, 0, 1).applyQuaternion(quat);
+    world.addScaledVector(normal, 0.04);
+    dummy.position.copy(world);
+    dummy.quaternion.copy(quat);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    meshWindows.setMatrixAt(i, dummy.matrix);
+  });
+  meshWindows.instanceMatrix.needsUpdate = true;
+  root.add(meshWindows);
+}
+
+async function placeTenementRow(root, variants, fe, ac, spots, z0, z1, i0) {
+  let z = z0;
+  let i = i0;
+  while (z < z1 - 2) {
+    const src = variants[i % variants.length];
+    const size = bodySize(src);
+    const w = size.x;
+    const depth = size.z;
+    for (const side of [-1, 1]) {
+      // Body depth only. Full bounds include the stoop and fire-escape stairs.
+      const x = side * (ROAD_W / 2 + WALK + depth / 2);
+      // Facade faces +Z in the glTF. Left side needs +PI/2 so that face looks toward the street.
+      const ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      const bld = cloneAt(src, x, 0, z + w / 2, ry);
+      hideBuriedWindows(bld, spots);
+      root.add(bld);
+      root.add(cloneAt(fe, side * (ROAD_W / 2 + WALK + 0.12), 4.4, z + w * 0.48, ry));
+      root.add(cloneAt(ac, side * (ROAD_W / 2 + WALK - 0.02), 7.1, z + w * 0.28, ry));
+      root.add(cloneAt(ac, side * (ROAD_W / 2 + WALK - 0.02), 10.2, z + w * 0.68, ry));
+    }
+    z += w + 0.15; i++;
+  }
+  return i;
+}
+
 async function addRealBuildings(root, loader) {
   const a = await loadGltf(loader, 'realism/models/tenement_a.glb');
   const b = await loadGltf(loader, 'realism/models/tenement_b.glb');
@@ -101,27 +216,15 @@ async function addRealBuildings(root, loader) {
   const fe = await loadGltf(loader, 'realism/models/fire_escape.glb');
   const ac = await loadGltf(loader, 'realism/models/wall_ac.glb');
   const variants = [a, b, c, a, b];
-  let z = -LEN / 2;
-  let i = 0;
-  while (z < LEN / 2 - 2) {
-    const src = variants[i % variants.length];
-    const box = new THREE.Box3().setFromObject(src);
-    const size = box.getSize(new THREE.Vector3());
-    // facade faces +Z in glTF; rotate onto the street
-    const w = size.x;
-    for (const side of [-1, 1]) {
-      const x = side * (ROAD_W / 2 + WALK + size.z / 2);
-      const ry = side < 0 ? -Math.PI / 2 : Math.PI / 2;
-      const bld = cloneAt(src, x, 0, z + w / 2, ry);
-      root.add(bld);
-      if (i % 2 === 0) {
-        const esc = cloneAt(fe, side * (ROAD_W / 2 + WALK + 0.15), 4.3, z + w / 2, ry);
-        root.add(esc);
-      }
-      if (i % 2 === 1) root.add(cloneAt(ac, side * (ROAD_W / 2 + WALK - 0.05), 6.4, z + w * 0.35, ry));
-    }
-    z += w + 0.15; i++;
-  }
+  const spots = [];
+  // Extra rows past both ends so the street canyon does not open onto empty sky.
+  let i = await placeTenementRow(root, variants, fe, ac, spots, -LEN / 2 - 28, -LEN / 2, 0);
+  i = await placeTenementRow(root, variants, fe, ac, spots, -LEN / 2, LEN / 2, i);
+  await placeTenementRow(root, variants, fe, ac, spots, LEN / 2, LEN / 2 + 22, i);
+  const closer = cloneAt(a, 0, 0, -LEN / 2 - 34, 0);
+  hideBuriedWindows(closer, spots);
+  root.add(closer);
+  addWindowQuads(root, spots);
 }
 
 async function addRealProps(root, loader) {
@@ -140,6 +243,7 @@ async function addRealProps(root, loader) {
   const dump = await loadGltf(loader, 'realism/models/dumpster.glb');
   const bench = await loadGltf(loader, 'realism/models/bench.glb');
   const bollard = await loadGltf(loader, 'realism/models/bollard.glb');
+  const bag = await loadGltf(loader, 'realism/models/bag_pile.glb');
 
   const lamps = [];
   for (let z = -30; z <= 30; z += 20) {
@@ -151,6 +255,9 @@ async function addRealProps(root, loader) {
   root.add(cloneAt(hydrant, ROAD_W / 2 + 1.25, CURB, 14, -0.3));
   root.add(cloneAt(trash, -ROAD_W / 2 - 1.6, CURB, 4));
   root.add(cloneAt(bags, ROAD_W / 2 + 1.7, CURB, 22, 0.5));
+  root.add(cloneAt(bag, -ROAD_W / 2 - 1.8, CURB, -10, 0.8));
+  root.add(cloneAt(bag, ROAD_W / 2 + 1.9, CURB, 8, -0.4));
+  root.add(cloneAt(bag, -ROAD_W / 2 - 1.7, CURB, 28, 1.2));
   root.add(cloneAt(mail, ROAD_W / 2 + 1.7, CURB, 2, -Math.PI / 2));
   root.add(cloneAt(meter, -ROAD_W / 2 - 0.65, CURB, -2));
   root.add(cloneAt(meter, -ROAD_W / 2 - 0.65, CURB, 8));
@@ -177,11 +284,11 @@ function addVolumes(root, lamps) {
     cone.position.copy(head); cone.position.y -= 3.5;
     cone.rotation.x = Math.PI;
     root.add(cone);
-    const spot = new THREE.SpotLight(0xffb060, 3.6, 18, 0.6, 0.58, 1.65);
+    const spot = new THREE.SpotLight(0xffb56a, 0.55, 9, 0.3, 0.28, 2.0);
     spot.position.copy(head);
-    spot.target.position.set(head.x * 0.15, 0, head.z);
-    spot.castShadow = lamps.indexOf(lamp) < 4;
-    if (spot.castShadow) { spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0004; spot.shadow.radius = 3; }
+    spot.target.position.set(head.x * 0.05, 0, head.z);
+    spot.castShadow = lamps.indexOf(lamp) < 2;
+    if (spot.castShadow) { spot.shadow.mapSize.set(1024, 1024); spot.shadow.bias = -0.0004; spot.shadow.radius = 2; }
     root.add(spot); root.add(spot.target);
   }
 }
@@ -193,7 +300,11 @@ async function addCarsAndPeople(root, look) {
   const wagon = await loadGltf(loader, 'models/cars/1980s-station-wagon.glb');
   const dannyG = await loader.loadAsync('models/cast/danny85.glb');
   const civG = await loader.loadAsync('models/cast/m_casual3.glb');
+  const civ2G = await loader.loadAsync('models/cast/f_casual1.glb');
+  const civ3G = await loader.loadAsync('models/cast/m_sweater.glb');
   const copG = await loader.loadAsync('models/cast/cop_a.glb');
+  const coupe = await loadGltf(loader, 'models/cars/1970s-coupe.glb');
+  const hatch = await loadGltf(loader, 'models/cars/1980s-hatchback.glb');
   const mixers = [];
 
   const prepCar = (src, color) => {
@@ -240,16 +351,71 @@ async function addCarsAndPeople(root, look) {
     return o;
   };
 
-  const car1 = prepCar(sedan, '#6a1a1a'); car1.position.set(-4.6, 0, -8); car1.rotation.y = Math.PI; root.add(car1);
-  const car2 = prepCar(taxi); car2.position.set(4.7, 0, 20); root.add(car2);
-  const car3 = prepCar(wagon, '#2a2a2a'); car3.position.set(-4.6, 0, 16); car3.rotation.y = Math.PI; root.add(car3);
-  const drive = prepCar(sedan, '#1a2a4a'); drive.position.set(2.2, 0, 6); root.add(drive);
+  const parked = [
+    [sedan, '#6a1a1a', -5.5, -14, Math.PI],
+    [wagon, '#2a2a2a', -5.5, -4, Math.PI],
+    [hatch, '#3a4a3a', -5.5, 12, Math.PI],
+    [coupe, '#4a3020', -5.5, 24, Math.PI],
+    [taxi, null, 5.5, -18, 0],
+    [sedan, '#1c2430', 5.5, -6, 0],
+    [wagon, '#5a5048', 5.5, 8, 0],
+    [hatch, '#6a2020', 5.5, 22, 0],
+  ];
+  for (const [src, color, x, z, ry] of parked) {
+    const car = prepCar(src, color);
+    car.position.set(x, 0, z); car.rotation.y = ry; root.add(car);
+  }
+  const drive = prepCar(sedan, '#1a2a4a'); drive.position.set(2.2, 0, 4); root.add(drive);
+  if (look === 'real') {
+    const hl = new THREE.SpotLight(0xdde6f2, 1.15, 22, 0.28, 0.45, 2.0);
+    hl.position.set(2.2, 0.7, 6.4);
+    hl.target.position.set(2.2, 0.2, 16);
+    root.add(hl); root.add(hl.target);
+    const lensMat = headlightMaterial();
+    for (const x of [1.55, 2.85]) {
+      const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.16), lensMat);
+      lens.position.set(x, 0.62, 6.55);
+      root.add(lens);
+    }
+  }
 
-  const p1 = prepHuman(dannyG); p1.position.set(-ROAD_W / 2 - 1.6, CURB, 1.5); p1.rotation.y = 0.4; root.add(p1);
-  const p2 = prepHuman(civG, 1.76); p2.position.set(-ROAD_W / 2 - 2.3, CURB, 3.2); p2.rotation.y = 3.4; root.add(p2);
-  const p3 = prepHuman(copG); p3.position.set(ROAD_W / 2 + 1.8, CURB, -4); p3.rotation.y = -2.2; root.add(p3);
+  const people = [
+    [dannyG, 1.78, -10.0, 1.5, 0.4],
+    [civG, 1.76, -10.6, 3.4, 3.3],
+    [copG, 1.8, 10.2, -4.0, -2.2],
+    [civ2G, 1.66, 10.4, 6.5, -1.4],
+    [civ3G, 1.78, -10.3, 14.0, 0.2],
+    [civG, 1.74, 10.1, -16.0, 2.6],
+    [civ2G, 1.68, -10.5, -20.0, 1.1],
+    [copG, 1.8, 10.3, 18.0, -0.6],
+  ];
+  for (const [g, h, x, z, ry] of people) {
+    const p = prepHuman(g, h);
+    p.position.set(x, CURB, z); p.rotation.y = ry; root.add(p);
+  }
   drive.userData.mixers = mixers;
   return drive;
+}
+
+function addSteam(root) {
+  const mat = rainSplashMaterial();
+  mat.uniforms.uAmt.value = 0.55;
+  for (const [x, z] of [[-2.2, -6], [3.4, 11], [-1.1, 19]]) {
+    const geo = new THREE.BufferGeometry();
+    const n = 40, pos = new Float32Array(n * 3), seed = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = x + (Math.random() - 0.5) * 0.4;
+      pos[i * 3 + 1] = 0.05;
+      pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.4;
+      seed[i] = Math.random();
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    const pts = new THREE.Points(geo, mat);
+    pts.userData.steam = true;
+    root.add(pts);
+    root.add(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.7, 8), markMaterial(), x, 0.35, z));
+  }
 }
 
 export async function buildStreet(scene, look, reflection) {
@@ -266,9 +432,23 @@ export async function buildStreet(scene, look, reflection) {
     if (reflection) applyPlanar(roadMat, reflection);
     road = mesh(new THREE.PlaneGeometry(ROAD_W, LEN, 1, 1), roadMat, 0, 0, 0);
     road.rotation.x = -Math.PI / 2; road.castShadow = false;
+    road.geometry.setAttribute('uv1', road.geometry.attributes.uv);
+    roadMat.aoMap = asphalt.aoMap;
+    roadMat.aoMapIntensity = 0.65;
+    roadMat.lightMap = loadTex('realism/tex/street_lm.webp', true, false);
+    roadMat.lightMapIntensity = 0.55;
     const walkMat = wetWalkMaterial(pave);
     walkL = mesh(new THREE.BoxGeometry(WALK, CURB, LEN), walkMat, -(ROAD_W / 2 + WALK / 2), CURB / 2, 0);
     walkR = mesh(new THREE.BoxGeometry(WALK, CURB, LEN), walkMat, ROAD_W / 2 + WALK / 2, CURB / 2, 0);
+    for (const wlk of [walkL, walkR]) {
+      wlk.geometry.setAttribute('uv1', wlk.geometry.attributes.uv);
+    }
+    walkMat.aoMap = pave.aoMap;
+    walkMat.aoMapIntensity = 0.7;
+    const curbMat = wetWalkMaterial(pave);
+    curbMat.color = new THREE.Color(0x6e6a64);
+    root.add(mesh(new THREE.BoxGeometry(0.18, 0.2, LEN), curbMat, -ROAD_W / 2 - 0.02, 0.1, 0));
+    root.add(mesh(new THREE.BoxGeometry(0.18, 0.2, LEN), curbMat, ROAD_W / 2 + 0.02, 0.1, 0));
   } else {
     road = mesh(new THREE.PlaneGeometry(ROAD_W, LEN), currentRoadMaterial(), 0, 0, 0);
     road.rotation.x = -Math.PI / 2;
@@ -298,11 +478,8 @@ export async function buildStreet(scene, look, reflection) {
     addCurrentProps(root);
   }
   const driveCar = await addCarsAndPeople(root, look);
+  if (look === 'real') addSteam(root);
   return { root, road, lamps, driveCar };
 }
 
-export const CAMERAS = {
-  onfoot: { pos: [-6.4, 1.72, 8.5], look: [1.5, 1.4, -10] },
-  curb: { pos: [-7.6, 1.55, -3.2], look: [-2.2, 1.1, -8] },
-  drive: { pos: [2.15, 2.05, 13.8], look: [1.6, 1.05, -6] },
-};
+export const CAMERAS = cameras;

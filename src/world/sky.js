@@ -114,7 +114,9 @@ export class Sky {
     this.hemi.groundColor.copy(a[7]).lerp(b[7], t);
     this.hemi.intensity = lerp(a[8], b[8], t) * (1 + cloud * 0.15) + flash * 2.5;
     const fog = a[9].clone().lerp(b[9], t);
-    if (E) { const fl = fog.r * 0.3 + fog.g * 0.59 + fog.b * 0.11; fog.lerp(new THREE.Color(fl, fl * 1.03, fl * 1.08), cloud * 0.6); if (E.S.haze && !this.night) fog.lerp(new THREE.Color('#d8c49a'), 0.2); if (E.snowCover > 0.3) fog.lerp(new THREE.Color('#c8ccd4'), 0.25 * (1 - this.night)); }
+    if (E) { const fl = fog.r * 0.3 + fog.g * 0.59 + fog.b * 0.11; fog.lerp(new THREE.Color(fl, fl * 1.03, fl * 1.08), cloud * 0.6); if (E.snowCover > 0.3) fog.lerp(new THREE.Color('#c8ccd4'), 0.25 * (1 - this.night)); }
+    // Fog matches the horizon so distant buildings do not cut out, and daytime stays free of a beige wash.
+    fog.lerp(U.uHorizon.value, 0.55);
     if (era === 1975) fog.lerp(new THREE.Color('#8a7050'), 0.15);
     this.scene.fog.color.copy(fog);
     // night factor drives street lamps / windows

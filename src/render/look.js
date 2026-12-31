@@ -24,6 +24,7 @@ import { setLook } from './registry.js';
 import { ENV, WET } from './photo.js';
 import { Rain, Snow } from './rain.js';
 import { PlanarReflection, REFL } from './reflect.js';
+import { ContactBlobs } from './contact.js';
 
 export class StylizedLook {
   constructor(game) {
@@ -46,6 +47,7 @@ export class StylizedLook {
     const sr = s.shadowRes || 2048; if (this.sky.sun.shadow.mapSize.x !== sr) { this.sky.sun.shadow.mapSize.set(sr, sr); this.sky.sun.shadow.map?.dispose(); this.sky.sun.shadow.map = null; }
     this.post.setAO(s.postFX && s.ao);
     this.sky.fogScale = 650 / s.drawDist;
+    this.blobsOn = s.quality === 'low' || !s.shadows;
   }
   resize(w, h, pr) { this.renderer.setPixelRatio(pr); this.renderer.setSize(w, h); this.post.setSize(w, h, pr); }
   update(dt, timeScale, focus, era) {
@@ -98,6 +100,8 @@ export class StylizedLook {
   }
   render(dt) {
     window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.08;
+    this.blobs ||= new ContactBlobs(this.g.scene);
+    this.blobs.update(this.g, this.blobsOn);
     const q = this.g.settings.quality, wet = WET.value;
     if (q !== 'low' && this.g.settings.reflections !== false) { this.refl ||= new PlanarReflection(this.renderer); this.refl.render(this.g.scene, this.g.camera, wet, q === 'high' ? 1 : 2); }
     else REFL.on.value = 0;

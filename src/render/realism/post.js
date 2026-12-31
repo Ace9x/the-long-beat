@@ -10,27 +10,37 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
 const GradeShader = {
   uniforms: {
-    tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.045 },
-    uLift: { value: new THREE.Vector3(0.012, 0.014, 0.028) },
-    uGain: { value: new THREE.Vector3(1.04, 0.99, 0.94) },
-    uSat: { value: 0.92 }, uContrast: { value: 1.12 }, uVignette: { value: 0.38 },
+    tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.028 },
+    uLift: { value: new THREE.Vector3(0.0, 0.002, 0.008) },
+    uGain: { value: new THREE.Vector3(0.97, 0.99, 1.03) },
+    uSat: { value: 0.46 }, uContrast: { value: 1.02 }, uVignette: { value: 0.16 },
+    uChroma: { value: 0.0018 },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uSat, uContrast, uVignette;
+    uniform sampler2D tDiffuse; uniform float uTime, uGrain, uSat, uContrast, uVignette, uChroma;
     uniform vec3 uLift, uGain; varying vec2 vUv;
     float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime * 7.13) * 43758.5453); }
     void main(){
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      vec2 uv = vUv;
+      vec2 fromC = uv - 0.5;
+      float edge = smoothstep(0.28, 0.72, length(fromC));
+      vec2 ca = fromC * uChroma * edge;
+      vec3 c = vec3(
+        texture2D(tDiffuse, uv + ca).r,
+        texture2D(tDiffuse, uv).g,
+        texture2D(tDiffuse, uv - ca).b
+      );
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(vec3(l), c, uSat);
       c = (c - 0.5) * uContrast + 0.5;
-      float sh = 1.0 - smoothstep(0.02, 0.4, l);
-      c = mix(c, c * vec3(0.7, 0.82, 1.18) + vec3(0.0, 0.004, 0.016), sh * 0.7);
+      // Cool shadows only. Warm lamp color stays in the lights, not in the grade.
+      float sh = 1.0 - smoothstep(0.015, 0.28, l);
+      c = mix(c, c * vec3(0.86, 0.93, 1.06), sh * 0.35);
       c = c * uGain + uLift * (1.0 - c);
-      float v = smoothstep(0.9, 0.28, length((vUv - 0.5) * vec2(1.2, 1.0)));
+      float v = smoothstep(0.95, 0.32, length(fromC * vec2(1.15, 1.0)));
       c *= mix(1.0 - uVignette, 1.0, v);
-      c += (rnd(vUv * vec2(1280.0, 720.0)) - 0.5) * uGrain;
+      c += (rnd(uv * vec2(1280.0, 720.0)) - 0.5) * uGrain;
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -59,13 +69,13 @@ export class RealPost {
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(scene, camera));
     const s = renderer.getSize(new THREE.Vector2());
-    this.ao = new GTAOPass(scene, camera, s.x, s.y);
+    this.ao = new GTAOPass(scene, camera, Math.max(1, Math.round(s.x / 2)), Math.max(1, Math.round(s.y / 2)));
     this.ao.output = GTAOPass.OUTPUT.Default;
-    this.ao.blendIntensity = 0.9;
-    this.ao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.5, thickness: 1.2, scale: 1.15, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
-    this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 8, rings: 2, samples: 16 });
+    this.ao.blendIntensity = 0.78;
+    this.ao.updateGtaoMaterial({ radius: 0.55, distanceExponent: 1.4, thickness: 1.1, scale: 1.0, samples: 8, distanceFallOff: 1, screenSpaceRadius: false });
+    this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 });
     this.composer.addPass(this.ao);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), 0.09, 0.28, 0.95);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), 0.11, 0.26, 1.05);
     this.composer.addPass(this.bloom);
     this.motion = new ShaderPass(MotionShader);
     this.composer.addPass(this.motion);
@@ -81,7 +91,7 @@ export class RealPost {
     this.composer.setSize(w, h);
     this.bloom.resolution.set(w / 2, h / 2);
     this.smaa.setSize(w * pr, h * pr);
-    this.ao.setSize(w * pr, h * pr);
+    this.ao.setSize(Math.max(1, Math.round(w * pr / 2)), Math.max(1, Math.round(h * pr / 2)));
   }
   render(dt) {
     this.grade.uniforms.uTime.value += dt;
