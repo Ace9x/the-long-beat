@@ -1,0 +1,58 @@
+{
+ "_doc": "Pipeline fixtures (tools/make-test-models.mjs) loaded with ?models=test. Not game art.",
+ "vehicles": {
+  "sedan": {
+   "*": {
+    "url": "models/test/car.glb",
+    "yaw": -1.5707963267948966
+   }
+  },
+  "police": {
+   "*": {
+    "url": "models/test/car.glb",
+    "yaw": -1.5707963267948966
+   }
+  },
+  "taxi": {
+   "*": {
+    "url": "models/test/car.glb",
+    "yaw": -1.5707963267948966
+   }
+  }
+ },
+ "humans": {
+  "civ": [
+   {
+    "url": "models/test/human.glb",
+    "height": 1.78,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run",
+     "dead": "Death"
+    },
+    "walkSpeed": 1.4,
+    "runSpeed": 5,
+    "tint": {
+     "Shirt": "top",
+     "Pants": "bottom"
+    }
+   }
+  ],
+  "cop": [
+   {
+    "url": "models/test/human.glb",
+    "height": 1.82,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run"
+    },
+    "tint": {
+     "Shirt": "top",
+     "Pants": "bottom"
+    }
+   }
+  ]
+ }
+}
