@@ -21,6 +21,10 @@
   - three-fenestra 0.3.0, MIT, © 2026 Edgar Perez: interior-mapped windows. Room and curtain atlases are the library starter textures. https://github.com/codedgar/three-fenestra
   - Brownstone, tenement, bodega, pre-war apartment, 1985 cab, payphone, newspaper boxes, traffic light, scaffolding, and steam vent were built in Blender for this test.
   - Kenney and Quaternius packs were checked and not used: the download pages did not yield a usable archive, and the existing Grab3D cars already match the 1985 brief.
+- **1985 street assets for the live map** (`public/models/nyc1985/`):
+  - tevy, CC0: City Taxi mesh, https://tevy.dev/models/city-taxi. Repainted here as the 1985 cab and the patrol sedan.
+  - Grab3D, CC0: newspaper stand and fire hydrant, re-exported as `news_box.glb` and `hydrant.glb`.
+  - RTS-style bus, mechanical coin meter, open payphone, and wire litter basket were built in Blender for this project.
 - **Everything else is procedural and original to this project.** That covers facade layouts, storefront and neon signs, graffiti, fire escapes, stoops, props, the sky, rain, particles and all sound (WebAudio synthesis).
 - No Rockstar assets and no re3/reVC/OpenRW code are used.
 - "THE LONG BEAT", the NYMP, Danny Quiñones, Mulcahy, Teddy Boyce and "Smoke" are original fictional names. The project is not affiliated with any existing game, publisher or police department.
