@@ -46,7 +46,7 @@ export function patchWindowGlass(mat) {
           vec2 spot = uv - 0.5;
           vec2 thru = into.xy / max(0.12, into.z);
           float warmMix = wHash(seed * 1.7);
-          vec3 warm = mix(vec3(1.0, 0.50, 0.18), vec3(1.0, 0.70, 0.32), warmMix);
+          vec3 warm = mix(vec3(1.0, 0.46, 0.14), vec3(1.0, 0.68, 0.28), warmMix);
           float flick = 0.82 + 0.12 * sin(uTime * 0.83 + seed) + 0.08 * sin(uTime * 7.1 + seed * 2.0) * sin(uTime * 2.3);
           vec3 tv = vec3(0.40, 0.60, 1.0) * flick;
           float isTv = step(1.5, mode) * (1.0 - step(2.5, mode));
@@ -82,12 +82,17 @@ export function patchWindowGlass(mat) {
           float sash = 1.0 - 0.55 * (1.0 - smoothstep(0.012, 0.02, abs(uv.y - 0.5)));
           sash *= 1.0 - 0.35 * (1.0 - smoothstep(0.01, 0.018, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y))));
           interior *= sash;
-          interior = mix(vec3(0.010, 0.012, 0.016), interior, 1.0 - isDark);
-          interior *= mix(0.22, 4.85, uNight);
+          interior = mix(vec3(0.006, 0.007, 0.010), interior, 1.0 - isDark);
+          interior *= mix(0.18, 6.35, uNight);
+          // Keep the room warm and under the highlight gate; ACES still reads it as a lit pane.
+          interior = min(interior, vec3(1.22, 0.92, 0.52));
           float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
-          interior *= mix(0.12, 1.0, smoothstep(0.0, 0.09, edge)); // recess shadow at the masonry jamb
-          interior *= mix(0.42, 1.0, smoothstep(0.0, 0.12, uv.y)); // darker under the lintel
-          interior *= mix(0.70, 1.0, smoothstep(0.0, 0.08, 1.0 - uv.y)); // sill shade
+          float into = clamp(dot(normalize(cameraPosition - vWinW), normalize(nW)), 0.0, 1.0);
+          float recess = mix(0.045, 0.13, 1.0 - into); // grazing views sink deeper into the jamb
+          interior *= mix(0.05, 1.0, smoothstep(0.0, recess, edge));
+          interior *= mix(0.22, 1.0, smoothstep(0.0, 0.16, uv.y)); // lintel shade
+          interior *= mix(0.55, 1.0, smoothstep(0.0, 0.10, 1.0 - uv.y)); // sill shade
+          interior *= mix(0.62, 1.0, into); // rooms fall off when the opening is seen edge-on
           return interior;
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

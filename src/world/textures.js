@@ -509,12 +509,13 @@ function shopSigns() { // 4 x 16 painted / box signs, 256 x 64 each; emissive ma
     g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillText(name, x0 + cw / 2 + 1.5, y0 + 24 + 1.5);
     g.fillStyle = fg; g.fillText(name, x0 + cw / 2, y0 + 24);
     g.font = '600 11px Oswald, sans-serif'; g.fillStyle = shade(fg, -0.05); g.fillText(sub, x0 + cw / 2, y0 + 50);
-    g.fillStyle = 'rgba(28,20,12,0.34)'; for (let k = 0; k < 22; k++) g.fillRect(x0 + rr(0, cw), y0 + rr(0, ch), rr(2, 12), rr(3, 18)); // rust and street dirt
-    g.fillStyle = 'rgba(18,14,10,0.28)'; g.fillRect(x0, y0 + ch * 0.68, cw, ch * 0.32);
-    g.fillStyle = 'rgba(12,10,8,0.22)'; g.fillRect(x0, y0, 10, ch); g.fillRect(x0 + cw - 10, y0, 10, ch);
-    for (let k = 0; k < 7; k++) { const sx = x0 + rr(8, cw - 8); g.fillStyle = `rgba(40,24,12,${rr(0.12, 0.28)})`; g.fillRect(sx, y0 + rr(4, 18), rr(2, 4), rr(18, 40)); } // drip stains
-    if (R() < 0.85) { g.fillStyle = 'rgba(40,28,16,0.32)'; for (let k = 0; k < 12; k++) g.fillRect(x0 + rr(0, cw), y0 + rr(ch * 0.4, ch), rr(2, 8), rr(5, 18)); }
-    g.fillStyle = 'rgba(255,240,210,0.06)'; g.fillRect(x0 + rr(10, 40), y0 + rr(4, 12), rr(30, 70), rr(8, 16)); // faded paint patch
+    g.fillStyle = 'rgba(28,20,12,0.42)'; for (let k = 0; k < 34; k++) g.fillRect(x0 + rr(0, cw), y0 + rr(0, ch), rr(2, 14), rr(3, 20)); // rust and street dirt
+    g.fillStyle = 'rgba(18,14,10,0.36)'; g.fillRect(x0, y0 + ch * 0.62, cw, ch * 0.38);
+    g.fillStyle = 'rgba(12,10,8,0.30)'; g.fillRect(x0, y0, 12, ch); g.fillRect(x0 + cw - 12, y0, 12, ch);
+    for (let k = 0; k < 11; k++) { const sx = x0 + rr(8, cw - 8); g.fillStyle = `rgba(40,24,12,${rr(0.16, 0.38)})`; g.fillRect(sx, y0 + rr(2, 16), rr(2, 5), rr(20, 46)); } // drip stains
+    if (R() < 0.92) { g.fillStyle = 'rgba(40,28,16,0.38)'; for (let k = 0; k < 18; k++) g.fillRect(x0 + rr(0, cw), y0 + rr(ch * 0.35, ch), rr(2, 9), rr(5, 20)); }
+    g.fillStyle = 'rgba(255,240,210,0.10)'; g.fillRect(x0 + rr(8, 50), y0 + rr(3, 14), rr(28, 80), rr(8, 18)); // faded paint patch
+    g.fillStyle = 'rgba(70,48,22,0.18)'; g.fillRect(x0 + rr(0, 40), y0 + rr(20, 40), rr(40, 90), rr(6, 14)); // uneven older coat
     if (lit) { m.fillStyle = shade(bg, -0.34); m.fillRect(x0, y0, cw, ch); m.font = `700 ${fs}px Oswald, Impact, sans-serif`; m.fillStyle = shade(fg, -0.16); m.fillText(name, x0 + cw / 2, y0 + 24); m.font = '600 11px Oswald, sans-serif'; m.fillText(sub, x0 + cw / 2, y0 + 50); }
     else { m.fillStyle = 'rgba(255,220,170,0.04)'; m.fillRect(x0, y0, cw, ch); }
   });

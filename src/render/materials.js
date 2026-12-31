@@ -103,7 +103,7 @@ export class StylizedMaterials {
       case 'winNeon': return B({ map: T.winNeon, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
       case 'roof': return lit(PHOTO.ready ? detailPatch(S({ color: 0x9a948c, vertexColors: true, roughness: 1 }), { key: 'roof', mode: 'world', strength: 0.5 }) : S({ map: T.roof, vertexColors: true, roughness: 1 }));
       case 'trim': return lit(S({ vertexColors: true, roughness: 0.85 }));
-      case 'winFrame': return lit(S({ color: 0x6a6258, vertexColors: true, roughness: 0.86, metalness: 0.02 }));
+      case 'winFrame': return lit(S({ color: 0x3a342c, vertexColors: true, roughness: 0.90, metalness: 0.02 }));
       case 'winGlass': {
         const m = S({ color: 0x0c1216, roughness: 0.18, metalness: 0.22, emissive: 0x000000 });
         m.userData.envK = 0.45; useEnv(m, 0.45);
@@ -171,7 +171,7 @@ export class StylizedMaterials {
     const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
     if (c('store')) c('store').emissiveIntensity = (0.04 + night * 0.82) * sk;
     if (c('shopSign')) c('shopSign').emissiveIntensity = night * 0.78 * sk;
-    if (c('interior')) c('interior').emissiveIntensity = (0.42 + night * 1.95) * sk;
+    if (c('interior')) c('interior').emissiveIntensity = (0.38 + night * 1.55) * sk;
     c('winNeon')?.color.setScalar((0.6 + night * 2.2) * nk);
     if (c('billboard')) c('billboard').emissiveIntensity = night * 0.6;
     c('neon')?.color.setScalar((0.4 + night * 1.7) * nk);
