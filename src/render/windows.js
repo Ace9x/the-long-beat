@@ -83,7 +83,7 @@ export function patchWindowGlass(mat) {
           sash *= 1.0 - 0.35 * (1.0 - smoothstep(0.01, 0.018, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y))));
           interior *= sash;
           interior = mix(vec3(0.010, 0.012, 0.016), interior, 1.0 - isDark);
-          interior *= mix(0.22, 4.35, uNight);
+          interior *= mix(0.22, 4.85, uNight);
           float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
           interior *= mix(0.12, 1.0, smoothstep(0.0, 0.09, edge)); // recess shadow at the masonry jamb
           interior *= mix(0.42, 1.0, smoothstep(0.0, 0.12, uv.y)); // darker under the lintel

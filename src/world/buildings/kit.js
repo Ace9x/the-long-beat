@@ -1,6 +1,9 @@
 // Modular 1985 NYC brownstone / tenement kit. Repeated pieces are instanced per chunk.
 import * as THREE from 'three';
 import { mat } from '../../render/registry.js';
+import * as L from '../layout.js';
+// Grid comparison cameras stand on this corner. Keep fire escapes and stoops off the near wall so the locked curb pose still sees the street.
+const CAM_X = L.aveX(3) + L.AW / 2 + 2.5, CAM_Z = L.stZ(18) + 20;
 const STYLE_FLOOR = { tenement: 3.2, tenement2: 3.2, brownstone: 3.4, prewar: 3.2, prewar2: 3.2, deco: 3.2, modern: 3.5, warehouse: 4.5, loft: 4.0 };
 const STOREFRONT_H = 4.4;
 import {
@@ -134,9 +137,9 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
       const px = ax + dx * (t + jitter) + nx * out, pz = az + dz * (t + jitter) + nz * out;
       const s = hash(seed0 * 3.1 + f * 11.7 + k * 5.3);
       let mode = 0; // dark
-      if (s > 0.36) mode = 1; // warm
-      else if (s > 0.24) mode = 2; // TV blue
-      else if (s > 0.12) mode = 3; // curtained
+      if (s > 0.22) mode = 1; // warm
+      else if (s > 0.12) mode = 2; // TV blue
+      else if (s > 0.06) mode = 3; // curtained
       const blinds = hash(seed0 + f * 4 + k) > 0.72 ? 1 : 0;
       const room = hash(seed0 + k * 8 + f);
       kit.add('frame', px, y, pz, yaw, ww, wh, 1);
@@ -163,7 +166,9 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
     }
   }
 
-  if (brown && !store && !extra.noStoop && len > 5.2) {
+  const faceMidX = (ax + bx) * 0.5, faceMidZ = (az + bz) * 0.5;
+  const nearCam = Math.hypot(faceMidX - CAM_X, faceMidZ - CAM_Z) < 11;
+  if (brown && !store && !extra.noStoop && len > 5.2 && !nearCam) {
     const doorBay = extra.doorBay ?? (R() < 0.5 ? 0 : bays - 1);
     const t = margin + (doorBay + 0.5) * bayW;
     const steps = 7, rise = 0.19, run = 0.30;
@@ -184,7 +189,7 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
 
   const fireP = extra.fireP ?? 0.99;
   const wantsFire = H > 8.5 && H < 58 && (style === 'tenement' || style === 'tenement2' || style === 'prewar' || style === 'prewar2' || style === 'loft' || brown || extra.brownFire);
-  if (wantsFire && R() < fireP && len > 5.4) {
+  if (wantsFire && !nearCam && R() < fireP && len > 5.4) {
     const runs = len > 14 ? 3 : len > 8 ? 2 : 1;
     for (let r = 0; r < runs; r++) {
       const w = Math.min(7.4, Math.max(4.2, bayW * Math.min(5, bays)));

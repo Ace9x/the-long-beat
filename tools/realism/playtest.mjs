@@ -65,7 +65,7 @@ const shots = [];
 async function shot(name) {
   const file = path.join(out, name);
   await page.waitForTimeout(200);
-  await page.screenshot({ path: file, timeout: 120000 });
+  await page.screenshot({ path: file, timeout: 300000 });
   shots.push(file);
   console.log('saved', name);
 }

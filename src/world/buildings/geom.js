@@ -42,9 +42,9 @@ export function windowFrameGeo() {
   m.box(-o, -i, -o, o, zMouth, zFace, FRAME); m.box(i, o, -o, o, zMouth, zFace, FRAME);
   m.box(-i, i, i, o, zMouth, zFace, FRAME); m.box(-i, i, -o, -i, zMouth, zFace, FRAME);
   m.box(-0.60, 0.60, -0.60, -0.48, 0.00, 0.38, STONE); // projecting sill
-  m.box(-0.58, 0.58, -0.50, -0.45, 0.00, 0.30, REVEAL_DK); // contact shadow under the sill
+  m.box(-0.60, 0.60, -0.52, -0.44, 0.00, 0.34, REVEAL_DK); // contact shadow under the sill
   m.box(-0.58, 0.58, 0.48, 0.60, 0.00, 0.22, STONE_DK); // lintel
-  m.box(-0.56, 0.56, 0.42, 0.49, 0.02, 0.26, REVEAL_DK); // contact shadow under the lintel
+  m.box(-0.58, 0.58, 0.40, 0.49, 0.02, 0.30, REVEAL_DK); // contact shadow under the lintel
   m.box(-0.54, 0.54, 0.58, 0.68, 0.00, 0.16, STONE); // lintel hood
   m.box(-0.07, 0.07, 0.58, 0.70, 0.08, 0.20, STONE); // keystone
   m.box(-i, i, -0.020, 0.020, zBack + 0.04, zBack + 0.07, FRAME_DK); // meeting rail, recessed with the sash
