@@ -25,6 +25,7 @@ import { ENV, WET } from './photo.js';
 import { Rain, Snow } from './rain.js';
 import { PlanarReflection, REFL } from './reflect.js';
 import { StreetDetail } from './streetdetail.js';
+import { BakedCorner } from './bakedcorner.js';
 
 export class StylizedLook {
   constructor(game) {
@@ -101,6 +102,10 @@ export class StylizedLook {
     window.__G ||= G; this.renderer.toneMappingExposure = 1.0 + this.sky.night * 0.10;
     this.detail ||= new StreetDetail(this.g);
     this.detail.update(this.sky.night, this.g.env?.cur?.rain || 0);
+    // Steam is emitted here, after fx.update in the step. Refresh alpha so a capture sees the plume.
+    this.g.fx?.steam?.update(0);
+    this.baked ||= new BakedCorner(this.g);
+    if (!this.baked.ready) this.baked.bake();
     const q = this.g.settings.quality, wet = WET.value;
     if (q !== 'low' && this.g.settings.reflections !== false) { this.refl ||= new PlanarReflection(this.renderer); this.refl.render(this.g.scene, this.g.camera, wet, q === 'high' ? 1 : 2); }
     else REFL.on.value = 0;

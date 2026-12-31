@@ -35,7 +35,7 @@ vec3 streetLight(vec3 p, vec3 n){
     vec2 h = uLampRect.xy + (q + t.xy) * uLampRect.z;
     s += lampTerm(p, n, vec3(h.x, 7.4, h.y));
   }
-  return uLampColor * s * uNight * uLampPower * 1.9;
+  return uLampColor * s * uNight * uLampPower * 1.55;
 }
 `;
 const LIGHT_FN = /* glsl */`
@@ -48,9 +48,13 @@ float lampTerm(vec3 p, vec3 n, vec3 L){
   vec3 d = L - p; float dd = dot(d,d);
   vec3 ld = normalize(d);
   slSpec += pow(max(dot(n, normalize(ld + slV)), 0.0), slShin) * (slShin + 8.0) / 25.0 / (1.0 + dd / 120.0) * step(0.0, dot(n, ld));
-  float att = 1.0 / (1.0 + dd / 26.0); // tight pools: bright under the lamp, dark between
-  att *= clamp(1.0 - dd / 420.0, 0.0, 1.0);
-  float ndl = max(dot(n, normalize(d)), 0.0) * 0.85 + 0.15;
+  float att = 1.0 / (1.0 + dd / 16.0); // tight pools: bright under the lamp, dark between
+  att *= clamp(1.0 - dd / 240.0, 0.0, 1.0);
+  // board_13: sodium pools on the road and lower walls; upper walls stay dark
+  float height = clamp((p.y - 0.2) / 5.4, 0.0, 1.0);
+  float wall = 1.0 - smoothstep(0.28, 0.82, abs(n.y));
+  att *= mix(1.0, 1.0 - height * 0.92, wall);
+  float ndl = max(dot(n, normalize(d)), 0.0) * 0.92 + 0.04;
   return att * ndl;
 }
 //GRID_START
@@ -77,7 +81,7 @@ vec3 streetLight(vec3 p, vec3 n){
     s += lampTerm(p, n, vec3(x, 7.4, j - 4.5));
     s += lampTerm(p, n, vec3(x, 7.4, j + 4.5));
   }
-  return uLampColor * s * uNight * uLampPower * 1.9;
+  return uLampColor * s * uNight * uLampPower * 1.55;
 }
 //GRID_END
 `;
@@ -92,7 +96,9 @@ export function patchCityLight(mat, extra = {}) {
     shader.uniforms.uLampPower = G.uLampPower;
     for (const k of ['uSnow', 'uLeaf', 'uLeafAmt', 'uGrass', 'uGrassAmt']) shader.uniforms[k] = G[k];
     const fol = extra.foliage === 'trees' ? 1 : extra.foliage === 'grass' ? 2 : 0, noSnow = !!mat.userData.noSnow;
-    shader.fragmentShader = `#define CL_FOL ${fol}\n#define CL_SNOW ${noSnow ? 0 : 1}\n` + shader.fragmentShader;
+    const rim = extra.rim || mat.userData.rim ? 1 : 0;
+    const graze = extra.graze || mat.userData.graze ? 1 : 0;
+    shader.fragmentShader = `#define CL_FOL ${fol}\n#define CL_SNOW ${noSnow ? 0 : 1}\n#define CL_RIM ${rim}\n#define CL_GRAZE ${graze}\n` + shader.fragmentShader;
     if (LAMPGRID.tex) { shader.uniforms.uLampGrid = { value: LAMPGRID.tex }; shader.uniforms.uLampRect = { value: LAMPGRID.rect }; shader.uniforms.uLampSize = { value: LAMPGRID.size }; }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSLWorld;')
@@ -126,6 +132,19 @@ export function patchCityLight(mat, extra = {}) {
           #else
             material.diffuseColor = diffuseColor.rgb;
           #endif
+          #if CL_GRAZE == 1
+            float ndvG = abs(dot(normalize(normal), normalize(vViewPosition)));
+            float graze = 1.0 - smoothstep(0.10, 0.32, ndvG);
+            float lumG = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lumG), graze);
+            float eLum = dot(totalEmissiveRadiance, vec3(0.299, 0.587, 0.114));
+            totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(eLum), graze);
+            #ifdef STANDARD
+              material.diffuseColor = diffuseColor.rgb * (1.0 - metalnessFactor);
+            #else
+              material.diffuseColor = diffuseColor.rgb;
+            #endif
+          #endif
         }
         #include <lights_fragment_begin>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -141,7 +160,20 @@ export function patchCityLight(mat, extra = {}) {
           #ifdef STANDARD
             reflectedLight.directSpecular += uLampColor * slSpec * uNight * uLampPower * 0.9 * (1.0 - roughnessFactor * 0.85);
           #endif
-        }`);
+          #if CL_RIM == 1
+            float rim = pow(1.0 - max(dot(wn, slV), 0.0), 2.4);
+            reflectedLight.directDiffuse += uLampColor * rim * uNight * uLampPower * 0.42;
+          #endif
+        }`)
+      .replace('#include <opaque_fragment>', `#if CL_GRAZE == 1
+        {
+          float ndvO = abs(dot(normalize(normal), normalize(vViewPosition)));
+          float grazeO = 1.0 - smoothstep(0.10, 0.34, ndvO);
+          float outL = dot(outgoingLight, vec3(0.299, 0.587, 0.114));
+          outgoingLight = mix(outgoingLight, vec3(outL), grazeO);
+        }
+        #endif
+        #include <opaque_fragment>`);
     if (extra.windows) {
       shader.uniforms.uGrid = { value: new THREE.Vector2(extra.windows.cols, extra.windows.rows) };
       shader.uniforms.uLitFrac = extra.windows.litFrac;
@@ -185,6 +217,6 @@ export function patchCityLight(mat, extra = {}) {
         #endif`);
     }
   };
-  mat.customProgramCacheKey = () => (extra.windows ? 'cl-win' : 'cl') + (LAMPGRID.tex ? 'm' : '') + (extra.foliage || '') + (mat.userData.noSnow ? 'ns' : '') + (prev ? 'p' + (prevKey ? prevKey() : prev.toString().length) : '');
+  mat.customProgramCacheKey = () => (extra.windows ? 'cl-win' : 'cl') + (LAMPGRID.tex ? 'm' : '') + (extra.foliage || '') + (mat.userData.noSnow ? 'ns' : '') + ((extra.rim || mat.userData.rim) ? 'rim' : '') + ((extra.graze || mat.userData.graze) ? 'gz' : '') + (prev ? 'p' + (prevKey ? prevKey() : prev.toString().length) : '');
   return mat;
 }

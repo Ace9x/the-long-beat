@@ -46,7 +46,7 @@ const GradeShader = {
 
 export const ERA_GRADES = {
   1975: { lift: [0.05, 0.035, 0.015], gain: [1.1, 1.0, 0.82], sat: 0.8, contrast: 1.1, grain: 0.09, chroma: 0, lamp: [1.0, 0.5, 0.15] },
-  1985: { lift: [0.03, 0.015, 0.05], gain: [1.06, 0.98, 1.0], sat: 0.95, contrast: 1.1, grain: 0.06, chroma: 0.45, lamp: [1.0, 0.52, 0.18] },
+  1985: { lift: [0.03, 0.015, 0.05], gain: [1.06, 0.98, 1.0], sat: 0.95, contrast: 1.1, grain: 0.06, chroma: 0, lamp: [1.0, 0.52, 0.18] },
   1995: { lift: [0.01, 0.025, 0.045], gain: [0.97, 1.0, 1.06], sat: 0.85, contrast: 1.04, grain: 0.03, chroma: 0, lamp: [0.95, 0.75, 0.5] },
 };
 
