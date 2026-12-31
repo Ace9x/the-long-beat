@@ -1,4 +1,4 @@
-// Keyboard + mouse (pointer lock) input.
+// Keyboard + mouse (pointer lock) input, plus virtual keys from the on-screen pad.
 export class Input {
   constructor(canvas) {
     this.keys = new Set(); this.pressed = new Set(); this.released = new Set();
@@ -25,5 +25,12 @@ export class Input {
   down(c) { return this.keys.has(c); }
   hit(c) { return this.pressed.has(c); }
   up(c) { return this.released.has(c); }
+  press(c) { if (!this.keys.has(c)) this.pressed.add(c); this.keys.add(c); }
+  release(c) { if (this.keys.has(c)) this.released.add(c); this.keys.delete(c); }
+  look(dx, dy) { this.mouse.dx += dx; this.mouse.dy += dy; }
+  setButton(btn, on) {
+    if (btn === 0) { if (on && !this.mouse.left) this.mouse.leftPressed = true; this.mouse.left = on; }
+    if (btn === 2) this.mouse.right = on;
+  }
   endFrame() { this.pressed.clear(); this.released.clear(); this.mouse.dx = 0; this.mouse.dy = 0; this.mouse.leftPressed = false; this.mouse.wheel = 0; }
 }
