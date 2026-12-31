@@ -63,7 +63,8 @@ function castMaterial(src) {
   if (!CAST_SLOT.test(src.name || '')) return null;
   const m = new THREE.MeshPhysicalMaterial({
     name: src.name, map: src.map || null, normalMap: src.normalMap || null,
-    roughness: 0.7, metalness: 0, envMapIntensity: 0.85,
+    roughnessMap: src.roughnessMap || null,
+    roughness: src.roughnessMap ? 1 : 0.7, metalness: 0, envMapIntensity: 0.95,
   });
   if (src.normalScale) m.normalScale.copy(src.normalScale);
   m.userData.noSnow = true;
@@ -76,12 +77,18 @@ function castMaterial(src) {
   } else if (slot === 'eyes') {
     m.roughness = 0.08; m.clearcoat = 1; m.clearcoatRoughness = 0.04; rimPatch(m, 0.08);
   } else if (slot === 'leather') {
-    m.roughness = 0.4; m.sheen = 0.28; m.sheenRoughness = 0.48; m.sheenColor = new THREE.Color(0.32, 0.22, 0.16);
-    m.clearcoat = 0.18; m.clearcoatRoughness = 0.55;
-    rimPatch(m, 0.12);
+    // Night street lights crush dark hide. Keep a worn sheen and a cool rim so the jacket stays readable.
+    if (!src.roughnessMap) m.roughness = 0.42;
+    m.sheen = 0.34; m.sheenRoughness = 0.46; m.sheenColor = new THREE.Color(0.38, 0.26, 0.18);
+    m.clearcoat = 0.16; m.clearcoatRoughness = 0.52;
+    m.envMapIntensity = 1.05;
+    rimPatch(m, 0.22);
   } else if (slot === 'beanie') {
     m.roughness = 0.88; m.sheen = 0.22; m.sheenRoughness = 0.8; m.sheenColor = new THREE.Color(0.18, 0.18, 0.2);
     rimPatch(m, 0.08);
+  } else if (slot === 'pants') {
+    m.roughness = 0.78; m.sheen = 0.12; m.sheenRoughness = 0.8; m.sheenColor = new THREE.Color(0.22, 0.26, 0.32);
+    rimPatch(m, 0.18);
   } else {
     m.roughness = slot === 'cloth' ? 0.68 : 0.76; m.sheen = 0.16; m.sheenRoughness = 0.72; m.sheenColor = new THREE.Color(0.35, 0.32, 0.28);
     rimPatch(m, 0.1);

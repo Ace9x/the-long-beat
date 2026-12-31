@@ -13,7 +13,7 @@ os.makedirs(WORK, exist_ok=True)
 
 CAST = [
     {
-        'id': 'Male_Adult_04', 'out': 'det_rocket_m', 'sex': 'm', 'role': 'player',
+        'id': 'Male_Adult_20', 'out': 'det_rocket_m', 'sex': 'm', 'role': 'player',
         'recolor': 'player',
     },
     {
@@ -63,7 +63,8 @@ def write_pixels(img, arr):
 
 def save_png(img, path, noncolor=False):
     # Do not retarget filepath_raw: Blender treats that as a new file and drops the pixels.
-    if noncolor:
+    # Changing colorspace after pixels are written also clears generated images, so set it first.
+    if noncolor and img.colorspace_settings.name != 'Non-Color':
         img.colorspace_settings.name = 'Non-Color'
     img.pixels[0]
     img.file_format = 'PNG'
@@ -195,6 +196,56 @@ def recolor_player_body(arr):
     return arr
 
 
+def blend_younger_head(arr):
+    """Pull Male_Adult_07's younger, fuller face into Male_Adult_20 and keep 20's stubble."""
+    young_path = find_tex('Male_Adult_07', '_head_color.tga')
+    if not young_path:
+        print('  younger head missing')
+        return arr
+    young = load_img(young_path, arr.shape[1])
+    src = pixels(young)
+    if src.shape != arr.shape:
+        print('  younger head size mismatch', src.shape, arr.shape)
+        return arr
+    rgb = arr[..., :3]
+    yrgb = src[..., :3]
+    h, w = rgb.shape[:2]
+    rows = np.arange(h)[:, None]
+    cols = np.arange(w)[None, :]
+    face = (rows > h * 0.56) & (rows < h * 0.84) & (cols > w * 0.34) & (cols < w * 0.66)
+    skin = face & (rgb[..., 0] > 0.24) & (rgb[..., 0] > rgb[..., 1] * 1.01) & (lum(rgb) > 0.22)
+    young_skin = skin & (yrgb[..., 0] > 0.24) & (lum(yrgb) > 0.22)
+    # Keep the jaw and lip stubble from the fuller head.
+    stubble = young_skin & (lum(rgb) < 0.38) & (rows < h * 0.70)
+    mix = young_skin & ~stubble
+    rgb[mix] = np.clip(rgb[mix] * 0.42 + yrgb[mix] * 0.58, 0, 1)
+    arr[..., :3] = rgb
+    print('  blended younger face', int(mix.sum()))
+    return arr
+
+
+def younger_player_face(arr):
+    """Male_Adult_08 is the youngest full Rocketbox adult near 30. Soften leftover shade, keep the skin texture."""
+    rgb = arr[..., :3]
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    skin = (r > 0.22) & (r > g * 1.01) & (g > b * 0.75) & ((r - b) > 0.04)
+    if not np.any(skin):
+        return arr
+    L = lum(rgb)
+    h, w = rgb.shape[:2]
+    rows = np.arange(h)[:, None]
+    cols = np.arange(w)[None, :]
+    face = (rows > h * 0.28) & (rows < h * 0.72) & (cols > w * 0.28) & (cols < w * 0.72)
+    lift = skin & (L > 0.20) & (L < 0.64)
+    rgb[lift] = np.clip(rgb[lift] * 1.04 + 0.012, 0, 1)
+    hollow = face & skin & (L > 0.16) & (L < 0.34)
+    if np.any(hollow) and np.any(lift):
+        fill = np.median(rgb[lift], axis=0)
+        rgb[hollow] = np.clip(rgb[hollow] * 0.70 + fill * 0.30, 0, 1)
+    arr[..., :3] = rgb
+    return arr
+
+
 def recolor_player_skin(arr):
     rgb = arr[..., :3]
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
@@ -235,8 +286,8 @@ def fabric_normal(size=512):
     arr[..., 1] = ny
     arr[..., 2] = nz
     arr[..., 3] = 1
-    write_pixels(img, arr)
     img.colorspace_settings.name = 'Non-Color'
+    write_pixels(img, arr)
     return img
 
 
@@ -288,7 +339,16 @@ def prep_textures(spec):
     jacket = None
     tie = None
     if spec['recolor'] == 'player':
-        write_pixels(head_c, recolor_player_skin(pixels(head_c)))
+        # Body stays Male_Adult_20 (hoodie, jeans, sneakers). The head is Male_Adult_08.
+        young_c = load_img(find_tex('Male_Adult_08', '_head_color.tga'))
+        young_n = load_img(find_tex('Male_Adult_08', '_head_normal.tga'))
+        young_n.pixels[0]
+        young_n.colorspace_settings.name = 'Non-Color'
+        write_pixels(young_c, younger_player_face(recolor_player_skin(pixels(young_c))))
+        head_c = young_c
+        head_n = young_n
+        opac_path = find_tex('Male_Adult_08', '_opacity_color.tga')
+        opac = load_img(opac_path) if opac_path else None
         tie = None
     elif spec['recolor'] == 'detective':
         jacket = bpy.data.images.new(spec['out'] + '_jacket', body_c.size[0], body_c.size[1], alpha=True)
@@ -333,7 +393,7 @@ def prep_textures(spec):
     return paths
 
 
-def make_mat(name, color_path, normal_path=None, alpha=False):
+def make_mat(name, color_path, normal_path=None, alpha=False, roughness_path=None):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -353,9 +413,16 @@ def make_mat(name, color_path, normal_path=None, alpha=False):
         ntex.image = bpy.data.images.load(normal_path)
         ntex.image.colorspace_settings.name = 'Non-Color'
         nmap = nt.nodes.new('ShaderNodeNormalMap')
+        nmap.inputs['Strength'].default_value = 0.95 if name == 'leather' else 1.0
         nt.links.new(ntex.outputs['Color'], nmap.inputs['Color'])
         nt.links.new(nmap.outputs['Normal'], bsdf.inputs['Normal'])
-    bsdf.inputs['Roughness'].default_value = 0.55
+    if roughness_path:
+        rtex = nt.nodes.new('ShaderNodeTexImage')
+        rtex.image = bpy.data.images.load(roughness_path)
+        rtex.image.colorspace_settings.name = 'Non-Color'
+        nt.links.new(rtex.outputs['Color'], bsdf.inputs['Roughness'])
+    else:
+        bsdf.inputs['Roughness'].default_value = 0.55
     bsdf.inputs['Metallic'].default_value = 0.0
     mat['cast_slot'] = name
     return mat
@@ -798,22 +865,81 @@ def paint_player_from_mesh(mesh, body_path):
     print('  painted pants', int(island_cloth.sum()), 'shoes', int(shoes.sum()), 'jacket', int(jacket.sum()), 'hood', int(hood.sum()))
 
 
-def hide_hair(mesh, arm):
+def hair_slots(mesh):
+    slots = set()
+    for i, slot in enumerate(mesh.material_slots):
+        name = (slot.material.name if slot.material else '').lower()
+        if name == 'hair' or name.startswith('hair.') or 'opacity' in name:
+            slots.add(i)
+    if not slots:
+        slots.add(2)
+    return slots
+
+
+def shrink_side_hair(mesh, arm):
+    """Pull sculpted side hair in so the beanie covers the temples, not a hair shell."""
     head = arm.pose.bones.get('Bip01 Head')
     if head is None:
         return
-    target = mesh.matrix_world.inverted() @ (arm.matrix_world @ head.head)
-    hair_slot = 2
+    jaw = (arm.matrix_world @ head.head).z
+    cx, cy, face, _jaw = face_axis(mesh, arm)
+    skull = []
+    for v in mesh.data.vertices:
+        w = mesh.matrix_world @ v.co
+        if w.z > jaw + 0.05 and abs(w.x - cx) < 0.05:
+            skull.append(w)
+    if not skull:
+        return
+    centre = sum(skull, skull[0].copy() * 0.0) / len(skull)
+    target = mesh.matrix_world.inverted() @ centre
+    moved = 0
+    for v in mesh.data.vertices:
+        w = mesh.matrix_world @ v.co
+        if w.z < jaw + 0.055:
+            continue
+        forward = (w.y - cy) * face
+        # Leave the face and the ears. Pull the temples and the crown hair in.
+        if forward > 0.045 and w.z < jaw + 0.12:
+            continue
+        if abs(w.x - cx) < 0.055 and forward > 0.02:
+            continue
+        if abs(w.x - cx) > 0.048 or w.z > jaw + 0.12:
+            v.co = target + (v.co - target) * 0.86
+            moved += 1
+    mesh.data.update()
+    print('  shrunk side hair', moved)
+
+
+def hide_hair(mesh, arm):
+    """Collapse hair cards into the skull so the beanie covers a clean hairline."""
+    head = arm.pose.bones.get('Bip01 Head')
+    if head is None:
+        return
+    # Collapse toward the skull centre. The head bone sits at the jaw, and pulling hair there
+    # leaves stretched cards across the temples.
+    skull = []
+    for v in mesh.data.vertices:
+        w = mesh.matrix_world @ v.co
+        if w.z > (arm.matrix_world @ head.head).z + 0.04:
+            skull.append(w)
+    if skull:
+        centre = sum(skull, skull[0].copy() * 0.0) / len(skull)
+    else:
+        centre = arm.matrix_world @ head.head
+    target = mesh.matrix_world.inverted() @ centre
+    slots = hair_slots(mesh)
     moved = set()
     for poly in mesh.data.polygons:
-        if poly.material_index != hair_slot:
+        if poly.material_index not in slots:
             continue
         for vi in poly.vertices:
             if vi in moved:
                 continue
             moved.add(vi)
             co = mesh.data.vertices[vi].co
-            mesh.data.vertices[vi].co = target + (co - target) * 0.04
+            mesh.data.vertices[vi].co = target + (co - target) * 0.02
+    mesh.data.update()
+    print('  hid hair verts', len(moved), 'slots', sorted(slots))
 
 
 def head_bounds(mesh, arm):
@@ -834,15 +960,15 @@ def knit_image(size=256):
     yy, xx = np.mgrid[0:size, 0:size]
     rib = 0.5 + 0.5 * np.sin(xx * (2.0 * math.pi * 18.0 / size))
     yarn = 0.5 + 0.5 * np.sin(yy * (2.0 * math.pi * 42.0 / size))
-    shade = 0.72 + 0.22 * rib + 0.06 * yarn
+    shade = 0.62 + 0.30 * rib + 0.08 * yarn
     base = hex_rgb('#38393D')
     arr = np.zeros((size, size, 4), dtype=np.float32)
     arr[..., 0] = np.clip(base[0] * shade, 0, 1)
     arr[..., 1] = np.clip(base[1] * shade, 0, 1)
     arr[..., 2] = np.clip(base[2] * shade, 0, 1)
     arr[..., 3] = 1
-    write_pixels(img, arr)
     img.colorspace_settings.name = 'sRGB'
+    write_pixels(img, arr)
     return img
 
 
@@ -860,6 +986,7 @@ def add_beanie(arm, mesh=None):
     cy = (y0 + y1) * 0.5
     # Nose is the head vertex that sticks farthest forward of the skull centre.
     nose_y = cy
+    nose_z = jaw + 0.056
     nose_score = 0.0
     for v in mesh.data.vertices:
         co = mesh.matrix_world @ v.co
@@ -869,47 +996,40 @@ def add_beanie(arm, mesh=None):
         if score > nose_score and abs(co.x - cx) < 0.03:
             nose_score = score
             nose_y = co.y
+            nose_z = co.z
     face = 1.0 if nose_y >= cy else -1.0
-    # Painted hair sits on the forehead. The front edge has to cover that hairline
-    # and still stop above the eyebrows.
-    brow = jaw + 0.100
-    ear = jaw + 0.038
-    crown = z1 + 0.004
+    # Cover the brow hairline and the temples. The front edge stays above the lids.
+    brow = nose_z + 0.068
+    ear = jaw - 0.008
+    crown = z1 + 0.018
+    print('  beanie brow', round(brow, 3), 'ear', round(ear, 3), 'nose', round(nose_z, 3))
 
-    # Head-only proxy so the shrinkwrap cannot grab the shoulders.
+    # Head-only proxy so the shrinkwrap cannot grab the shoulders or the face below the brow.
     proxy = mesh.copy()
     proxy.data = mesh.data.copy()
     bpy.context.collection.objects.link(proxy)
     bm = bmesh.new()
     bm.from_mesh(proxy.data)
-    drop = [v for v in bm.verts if (proxy.matrix_world @ v.co).z < jaw - 0.01]
+    drop = [v for v in bm.verts if (proxy.matrix_world @ v.co).z < brow - 0.01]
     bmesh.ops.delete(bm, geom=drop, context='VERTS')
     bm.to_mesh(proxy.data)
     bm.free()
 
-    radius = max(x1 - x0, y1 - y0) * 0.52
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=radius, location=(cx, cy, (brow + crown) * 0.5))
+    radius = max(x1 - x0, y1 - y0) * 0.58
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=radius, location=(cx, cy, (ear + crown) * 0.5))
     beanie = bpy.context.active_object
     beanie.name = 'beanie'
-    beanie.scale = (1.02, 1.08, max(0.7, (crown - ear) / max(radius * 2.0, 1e-3)))
+    beanie.scale = ((x1 - x0) * 1.02 / max(radius, 1e-3), (y1 - y0) * 0.98 / max(radius, 1e-3), (crown - ear + 0.028) / max(radius * 2.0, 1e-3))
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    wrap = beanie.modifiers.new('wrap', 'SHRINKWRAP')
-    wrap.target = proxy
-    wrap.wrap_method = 'NEAREST_SURFACEPOINT'
-    wrap.offset = 0.007
-    bpy.context.view_layer.objects.active = beanie
-    beanie.select_set(True)
-    bpy.ops.object.modifier_apply(modifier=wrap.name)
 
     def cut_z(world):
         forward = (world.y - cy) * face
-        if forward > 0.01:
-            return brow
-        return ear + max(0.0, forward + 0.02) * 1.6
+        # Front brim stays above the eyes. Sides drop over the temples and ears.
+        t = float(np.clip((0.062 - forward) / 0.14, 0.0, 1.0))
+        return brow - t * (brow - ear)
 
     bm = bmesh.new()
     bm.from_mesh(beanie.data)
-    # Keep the shell closed. Only faces below the brim come off.
     kill = []
     for f in bm.faces:
         c = beanie.matrix_world @ f.calc_center_median()
@@ -919,7 +1039,6 @@ def add_beanie(arm, mesh=None):
     loose = [v for v in bm.verts if not v.link_faces]
     if loose:
         bmesh.ops.delete(bm, geom=loose, context='VERTS')
-    # Pull the open edge onto the brim so the hairline is a clean curve.
     inv_beanie = beanie.matrix_world.inverted()
     for v in bm.verts:
         if not v.is_boundary:
@@ -927,30 +1046,100 @@ def add_beanie(arm, mesh=None):
         w = beanie.matrix_world @ v.co
         w.z = cut_z(w)
         v.co = inv_beanie @ w
-    for v in bm.verts:
-        w = beanie.matrix_world @ v.co
-        ang = math.atan2(w.y - cy, w.x - cx)
-        rib = 0.0016 * math.sin(ang * 28.0)
-        radial = w - beanie.matrix_world @ beanie.location
-        radial.z = 0.0
-        if radial.length > 1e-5:
-            radial.normalize()
-            v.co = beanie.matrix_world.inverted() @ (w + radial * rib)
     bm.to_mesh(beanie.data)
     bm.free()
     beanie.data.update()
+
+    wrap = beanie.modifiers.new('wrap', 'SHRINKWRAP')
+    wrap.target = proxy
+    wrap.wrap_method = 'NEAREST_SURFACEPOINT'
+    wrap.offset = 0.012
+    bpy.context.view_layer.objects.active = beanie
+    beanie.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=wrap.name)
+
+    bm = bmesh.new()
+    bm.from_mesh(beanie.data)
+    inv_beanie = beanie.matrix_world.inverted()
+    # Shrinkwrap can drag the brim onto the lids. Put the edge back on the brow curve.
+    for v in bm.verts:
+        if not v.is_boundary:
+            continue
+        w = beanie.matrix_world @ v.co
+        w.z = cut_z(w)
+        v.co = inv_beanie @ w
+    # Fold-up cuff: a short band rolled up from the brim. The lowest edge stays above the eyes.
+    cuff_h = 0.030
+    boundary = [e for e in bm.edges if e.is_boundary]
+    if boundary:
+        extruded = bmesh.ops.extrude_edge_only(bm, edges=boundary)
+        lip = [g for g in extruded['geom'] if isinstance(g, bmesh.types.BMVert)]
+        for v in lip:
+            w = beanie.matrix_world @ v.co
+            radial = w.copy()
+            radial.x -= cx
+            radial.y -= cy
+            radial.z = 0.0
+            if radial.length > 1e-5:
+                radial.normalize()
+            w = w + radial * 0.012
+            w.z = w.z + cuff_h
+            v.co = inv_beanie @ w
+        rolled = bmesh.ops.extrude_edge_only(bm, edges=[e for e in bm.edges if e.is_boundary])
+        fold = [g for g in rolled['geom'] if isinstance(g, bmesh.types.BMVert)]
+        for v in fold:
+            w = beanie.matrix_world @ v.co
+            radial = w.copy()
+            radial.x -= cx
+            radial.y -= cy
+            radial.z = 0.0
+            if radial.length > 1e-5:
+                radial.normalize()
+            w = w + radial * 0.008
+            w.z = w.z - cuff_h * 0.55
+            v.co = inv_beanie @ w
+    for v in bm.verts:
+        w = beanie.matrix_world @ v.co
+        ang = math.atan2(w.y - cy, w.x - cx)
+        rib = 0.0018 * math.sin(ang * 42.0)
+        radial = w.copy()
+        radial.x -= cx
+        radial.y -= cy
+        radial.z = 0.0
+        if radial.length > 1e-5:
+            radial.normalize()
+            v.co = inv_beanie @ (w + radial * rib)
+    bm.to_mesh(beanie.data)
+    bm.free()
+    beanie.data.update()
+    solid = beanie.modifiers.new('solid', 'SOLIDIFY')
+    solid.thickness = 0.006
+    solid.offset = 1.0
+    beanie.data.name = 'beanie'
+    bpy.context.view_layer.objects.active = beanie
+    beanie.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=solid.name)
     bpy.data.objects.remove(proxy, do_unlink=True)
 
     knit = knit_image()
-    knit.filepath_raw = os.path.join(WORK, 'beanie_knit.png')
-    knit.file_format = 'PNG'
-    knit.save()
+    knit_path = os.path.join(WORK, 'beanie_knit.png')
+    save_png(knit, knit_path)
+    # Saving can drop the generated datablock. Reload the PNG so the export keeps the knit.
+    knit = bpy.data.images.load(knit_path)
+    knit.colorspace_settings.name = 'sRGB'
     mat = bpy.data.materials.new('beanie')
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get('Principled BSDF')
     tex = mat.node_tree.nodes.new('ShaderNodeTexImage')
     tex.image = knit
     mat.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = beanie
+    beanie.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
+    bpy.ops.object.mode_set(mode='OBJECT')
     bsdf.inputs['Roughness'].default_value = 0.9
     beanie.data.materials.clear()
     beanie.data.materials.append(mat)
@@ -975,13 +1164,990 @@ def add_beanie(arm, mesh=None):
     print('  beanie z', round(min(zs), 3), round(max(zs), 3), 'x', round(min(xs), 3), round(max(xs), 3), 'face', face)
 
 
+def vert_weight(mesh, vi, keys):
+    groups = {g.index: g.name for g in mesh.vertex_groups}
+    best = 0.0
+    for g in mesh.data.vertices[vi].groups:
+        name = groups.get(g.group, '')
+        if any(k in name for k in keys):
+            best = max(best, g.weight)
+    return best
+
+
+def poly_weight(mesh, poly, keys):
+    if not poly.vertices:
+        return 0.0
+    return max(vert_weight(mesh, vi, keys) for vi in poly.vertices)
+
+
+def face_axis(mesh, arm):
+    """Return (cx, cy, face) where face is +1 if the nose points toward +Y."""
+    head = arm.pose.bones.get('Bip01 Head')
+    hc = arm.matrix_world @ head.head
+    jaw = hc.z
+    x0, x1, y0, y1, z0, z1 = head_bounds(mesh, arm)
+    cx = (x0 + x1) * 0.5
+    cy = (y0 + y1) * 0.5
+    # The nose is the face-height point farthest from the head bone. The back of the skull sits higher.
+    nose_y = cy
+    nose_score = 0.0
+    for v in mesh.data.vertices:
+        co = mesh.matrix_world @ v.co
+        if co.z < jaw + 0.03 or co.z > jaw + 0.11:
+            continue
+        if abs(co.x - hc.x) > 0.028:
+            continue
+        score = abs(co.y - hc.y)
+        if score > nose_score:
+            nose_score = score
+            nose_y = co.y
+    face = 1.0 if nose_y >= hc.y else -1.0
+    return cx, cy, face, jaw
+
+
+def paint_hoodie_body(mesh, body_path):
+    """Male_Adult_20 already wears a hoodie, jeans, and sneakers. Retint those islands."""
+    img = bpy.data.images.load(body_path)
+    arr = pixels(img)
+    h, w = arr.shape[:2]
+    masks = {k: np.zeros((h, w), dtype=bool) for k in ('pants', 'shoe', 'cloth', 'hand')}
+    uv = mesh.data.uv_layers.active.data
+    for poly in mesh.data.polygons:
+        mat = mesh.material_slots[poly.material_index].material if mesh.material_slots else None
+        name = (mat.name if mat else '').lower()
+        if 'head' in name or 'opacity' in name:
+            continue
+        xs = [uv[li].uv.x * (w - 1) for li in poly.loop_indices]
+        ys = [uv[li].uv.y * (h - 1) for li in poly.loop_indices]
+        zs = [(mesh.matrix_world @ mesh.data.vertices[vi].co).z for vi in poly.vertices]
+        # Shoe faces only. Foot weights also reach the jean cuff, and painting those off-white reads as a boot shaft.
+        foot_w = poly_weight(mesh, poly, ('Foot', 'Toe'))
+        calf_w = poly_weight(mesh, poly, ('Calf', 'Thigh'))
+        zmid = sum(zs) / max(len(zs), 1)
+        if foot_w > 0.28 and foot_w >= calf_w and zmid < 0.15:
+            key = 'shoe'
+        elif poly_weight(mesh, poly, ('Hand',)) > 0.35:
+            key = 'hand'
+        elif poly_weight(mesh, poly, ('Thigh', 'Calf')) > 0.28 or poly_weight(mesh, poly, ('Pelvis',)) > 0.45:
+            key = 'pants'
+        else:
+            key = 'cloth'
+        raster_poly(masks[key], xs, ys)
+    for key in masks:
+        masks[key] = dilate(masks[key], 5)
+    rgb = arr[..., :3]
+    L = lum(rgb)
+    # Slightly above the turnaround hexes so the night grade still reads the denim.
+    jeans = hex_rgb('#3E4E66')
+    jeans_fade = hex_rgb('#627080')
+    shoe = hex_rgb('#D7CFC6')
+    shoe_sole = hex_rgb('#C9C0B6')
+    hoodie = hex_rgb('#595959')
+
+    def tint(mask, base, gain):
+        if not np.any(mask):
+            return
+        shade = np.clip(L / gain, 0.42, 1.42)
+        rgb[mask] = np.clip(base * shade[mask][:, None], 0, 1)
+
+    shoes = masks['shoe'] & ~masks['hand']
+    pants = masks['pants'] & ~masks['hand'] & ~shoes
+    cloth = masks['cloth'] & ~masks['hand'] & ~pants & ~shoes
+    tint(cloth, hoodie, 0.28)
+    tint(pants, jeans, 0.34)
+    fade = pants & (L > 0.22)
+    if np.any(fade):
+        rgb[fade] = np.clip(rgb[fade] * 0.40 + jeans_fade * 0.60, 0, 1)
+    # Off-white canvas lows, including the grey lace and tongue islands.
+    if np.any(shoes):
+        sole = shoes & (L < 0.14)
+        upper = shoes & ~sole
+        shade = np.clip(L / 0.22, 0.78, 1.16)
+        rgb[upper] = np.clip(shoe * shade[upper][:, None], 0, 1)
+        rgb[sole] = np.clip(shoe_sole * np.clip(L[sole] / 0.12, 0.72, 1.08)[:, None], 0, 1)
+        # Grey tongue and lace islands sit inside the shoe mask and stayed slate.
+        grey = shoes & (sat(rgb) < 0.08) & (lum(rgb) > 0.16) & (lum(rgb) < 0.62)
+        if np.any(grey):
+            rgb[grey] = np.clip(shoe * 0.92, 0, 1)
+    # Scuff the canvas so it reads worn, not showroom white.
+    if np.any(shoes):
+        yy, xx = np.mgrid[0:h, 0:w]
+        scuff = shoes & (((xx * 13 + yy * 7) % 17) < 2)
+        rgb[scuff] = np.clip(rgb[scuff] * 0.88, 0, 1)
+        # Canvas weave and a dirtier toe so the lows read worn, not molded plastic.
+        weave = shoes & (((xx + yy * 3) % 5) == 0)
+        rgb[weave] = np.clip(rgb[weave] * 0.94, 0, 1)
+        dirty = shoes & (L < 0.20)
+        rgb[dirty] = np.clip(rgb[dirty] * 0.90 + shoe_sole * 0.08, 0, 1)
+    arr[..., :3] = rgb
+    write_pixels(img, arr)
+    save_png(img, body_path)
+    print('  painted hoodie', int(cloth.sum()), 'pants', int(pants.sum()), 'shoes', int(shoes.sum()))
+
+
+def slim_sneakers(mesh):
+    """Turn the athletic shoe into a worn canvas low-top with a slim sole. Keep the toe length."""
+    moved = 0
+    inv = mesh.matrix_world.inverted()
+    for side in ('L', 'R'):
+        foot_idxs = [v.index for v in mesh.data.vertices if vert_weight(mesh, v.index, (f'{side} Foot', f'{side} Toe')) > 0.18]
+        if not foot_idxs:
+            continue
+        zs = [(mesh.matrix_world @ mesh.data.vertices[i].co).z for i in foot_idxs]
+        zmin = min(zs)
+        cx = sum((mesh.matrix_world @ mesh.data.vertices[i].co).x for i in foot_idxs) / len(foot_idxs)
+        cy = sum((mesh.matrix_world @ mesh.data.vertices[i].co).y for i in foot_idxs) / len(foot_idxs)
+        # High-top shaft verts are often calf-weighted. Pull those in with the shoe.
+        idxs = list(foot_idxs)
+        for v in mesh.data.vertices:
+            if v.index in idxs:
+                continue
+            w = mesh.matrix_world @ v.co
+            if w.z > zmin + 0.16 or w.z < zmin - 0.01:
+                continue
+            if (w.x - cx) ** 2 + (w.y - cy) ** 2 > 0.14 ** 2:
+                continue
+            if vert_weight(mesh, v.index, (f'{side} Calf',)) < 0.20:
+                continue
+            idxs.append(v.index)
+        collar = zmin + 0.036
+        sole_top = zmin + 0.012
+        for i in idxs:
+            w = mesh.matrix_world @ mesh.data.vertices[i].co
+            # Drop the ankle collar so the shoe reads as a low-top, not a boot.
+            if w.z > collar:
+                w.z = collar + (w.z - collar) * 0.08
+            # Thin the rubber sole. Leave the toe box length alone.
+            if w.z < sole_top:
+                w.z = zmin + (w.z - zmin) * 0.22
+            w.x = cx + (w.x - cx) * 0.84
+            w.y = cy + (w.y - cy) * 0.97
+            mesh.data.vertices[i].co = inv @ w
+            moved += 1
+        # Let the jean cuff sit just over the low collar. Keep the denim, do not stretch a white shaft.
+        for v in mesh.data.vertices:
+            if vert_weight(mesh, v.index, (f'{side} Calf',)) < 0.40:
+                continue
+            if vert_weight(mesh, v.index, (f'{side} Foot', f'{side} Toe')) > 0.45:
+                continue
+            w = mesh.matrix_world @ v.co
+            if collar - 0.01 < w.z < collar + 0.08:
+                w.z = collar - 0.004 + (w.z - collar) * 0.55
+                mesh.data.vertices[v.index].co = inv @ w
+    mesh.data.update()
+    zs = []
+    for v in mesh.data.vertices:
+        if vert_weight(mesh, v.index, ('Foot', 'Toe')) > 0.22:
+            zs.append((mesh.matrix_world @ v.co).z)
+    print('  slimmed sneaker verts', moved, 'shoe z', round(min(zs), 3) if zs else None, round(max(zs), 3) if zs else None)
+
+
+def _hash_noise(xx, yy, seed):
+    n = np.sin(xx * 127.1 + yy * 311.7 + seed * 74.7) * 43758.5453
+    return n - np.floor(n)
+
+
+def _value_noise(xx, yy, scale, seed):
+    x = xx / scale
+    y = yy / scale
+    x0 = np.floor(x)
+    y0 = np.floor(y)
+    fx = x - x0
+    fy = y - y0
+    fx = fx * fx * (3.0 - 2.0 * fx)
+    fy = fy * fy * (3.0 - 2.0 * fy)
+    n00 = _hash_noise(x0, y0, seed)
+    n10 = _hash_noise(x0 + 1.0, y0, seed)
+    n01 = _hash_noise(x0, y0 + 1.0, seed)
+    n11 = _hash_noise(x0 + 1.0, y0 + 1.0, seed)
+    nx0 = n00 * (1.0 - fx) + n10 * fx
+    nx1 = n01 * (1.0 - fx) + n11 * fx
+    return nx0 * (1.0 - fy) + nx1 * fy
+
+
+def _draw_crease(crease, x0, y0, x1, y1, width, amp):
+    """Soft valley along one worn fold. Sparse lines, not a repeating lattice."""
+    h, w = crease.shape
+    steps = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+    for i in range(steps):
+        t = i / max(steps - 1, 1)
+        x = x0 + (x1 - x0) * t
+        y = y0 + (y1 - y0) * t
+        rad = int(width) + 2
+        ix, iy = int(x), int(y)
+        for oy in range(-rad, rad + 1):
+            yy = iy + oy
+            if yy < 0 or yy >= h:
+                continue
+            for ox in range(-rad, rad + 1):
+                xx = ix + ox
+                if xx < 0 or xx >= w:
+                    continue
+                d = math.hypot(ox, oy) / max(width, 0.5)
+                if d < 1.6:
+                    crease[yy, xx] = max(crease[yy, xx], amp * math.exp(-d * d * 1.8))
+
+
+def leather_maps(outdir, size=1024):
+    """Worn hide: fine grain, a few crease valleys, and roughness that dulls in the folds."""
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    grain = _value_noise(xx, yy, 3.2, 1.7)
+    blotch = _value_noise(xx, yy, 54.0, 4.2)
+    crease = np.zeros((size, size), dtype=np.float32)
+    rng = np.random.RandomState(1985)
+    for i in range(22):
+        x0 = float(rng.uniform(0, size))
+        y0 = float(rng.uniform(0, size))
+        ang = float(rng.uniform(0, math.pi))
+        length = float(rng.uniform(70, 220))
+        bend = float(rng.uniform(-0.6, 0.6))
+        x1 = x0 + math.cos(ang) * length
+        y1 = y0 + math.sin(ang) * length
+        # one elbow so the fold is not a ruler line
+        mx = (x0 + x1) * 0.5 + math.cos(ang + 1.2) * bend * 40.0
+        my = (y0 + y1) * 0.5 + math.sin(ang + 1.2) * bend * 40.0
+        width = float(rng.uniform(1.4, 3.2))
+        amp = float(rng.uniform(0.35, 0.85))
+        _draw_crease(crease, x0, y0, mx, my, width, amp)
+        _draw_crease(crease, mx, my, x1, y1, width, amp)
+    crease = np.clip(crease * 1.25, 0.0, 1.0)
+    wear = np.clip(0.56 + 0.12 * blotch + 0.07 * grain - 0.24 * crease, 0.0, 1.0)
+
+    # Mid hide sits above the turnaround sample so the night grade still reads the panels.
+    base = hex_rgb('#56483E')
+    hi = hex_rgb('#6E6258')
+    dark = hex_rgb('#3C322C')
+    albedo = np.zeros((size, size, 4), dtype=np.float32)
+    mix = wear[..., None]
+    albedo[..., :3] = np.clip(dark * (1.0 - mix) + base * mix, 0, 1)
+    lit = wear > 0.62
+    albedo[lit, :3] = np.clip(albedo[lit, :3] * 0.78 + hi * 0.22, 0, 1)
+    scuff = (_value_noise(xx, yy, 18.0, 8.1) > 0.78) & (grain > 0.55)
+    albedo[scuff, :3] = np.clip(albedo[scuff, :3] * 0.82 + hi * 0.18, 0, 1)
+    albedo[..., :3] = np.clip(albedo[..., :3] * (0.96 + 0.06 * grain[..., None]), 0, 1)
+    albedo[..., 3] = 1
+
+    height = crease * 0.85 + (grain - 0.5) * 0.10
+    dx = np.gradient(height, axis=1)
+    dy = np.gradient(height, axis=0)
+    n = np.zeros((size, size, 4), dtype=np.float32)
+    n[..., 0] = np.clip(0.5 + dx * 1.55, 0, 1)
+    n[..., 1] = np.clip(0.5 + dy * 1.55, 0, 1)
+    n[..., 2] = np.clip(0.96 - crease * 0.10, 0, 1)
+    n[..., 3] = 1
+
+    rough = np.zeros((size, size, 4), dtype=np.float32)
+    r = np.clip(0.50 + 0.28 * crease - 0.12 * wear + 0.05 * (1.0 - grain), 0.34, 0.82)
+    rough[..., 0] = r
+    rough[..., 1] = r
+    rough[..., 2] = r
+    rough[..., 3] = 1
+
+    os.makedirs(outdir, exist_ok=True)
+    paths = {}
+    for key, arr, noncolor in (
+        ('leather', albedo, False),
+        ('leather_n', n, True),
+        ('leather_r', rough, True),
+    ):
+        img = bpy.data.images.new(key, size, size, alpha=True)
+        if noncolor:
+            img.colorspace_settings.name = 'Non-Color'
+        write_pixels(img, arr)
+        path = os.path.join(outdir, key + '.png')
+        save_png(img, path, noncolor)
+        print('  wrote', key, 'mean', round(float(arr[..., :3].mean()), 3))
+        paths[key] = path
+    return paths
+
+
+def copy_weights(src, dst):
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(src.data.vertices))
+    for i, v in enumerate(src.data.vertices):
+        kd.insert(src.matrix_world @ v.co, i)
+    kd.balance()
+    for vg in src.vertex_groups:
+        if dst.vertex_groups.get(vg.name) is None:
+            dst.vertex_groups.new(name=vg.name)
+    src_groups = {g.index: g.name for g in src.vertex_groups}
+    for v in dst.data.vertices:
+        co = dst.matrix_world @ v.co
+        _, idx, _ = kd.find(co)
+        for g in src.data.vertices[idx].groups:
+            name = src_groups.get(g.group)
+            if not name:
+                continue
+            dst.vertex_groups[name].add([v.index], g.weight, 'REPLACE')
+
+
+def skin_to_arm(obj, arm):
+    bpy.context.view_layer.update()
+    mw = obj.matrix_world.copy()
+    inv = arm.matrix_world.inverted()
+    for v in obj.data.vertices:
+        v.co = inv @ (mw @ v.co)
+    obj.matrix_world = arm.matrix_world.copy()
+    obj.parent = arm
+    obj.matrix_parent_inverse = arm.matrix_world.inverted()
+    mod = obj.modifiers.new('Armature', 'ARMATURE')
+    mod.object = arm
+
+
+def _front_geom(bm, obj, cy, face):
+    faces = []
+    for f in bm.faces:
+        c = obj.matrix_world @ f.calc_center_median()
+        if (c.y - cy) * face > 0.01:
+            faces.append(f)
+    geom = []
+    seen = set()
+    for f in faces:
+        for item in (f, *f.edges, *f.verts):
+            if item not in seen:
+                seen.add(item)
+                geom.append(item)
+    return geom
+
+
+def strip_hoodie_under_jacket(mesh, arm):
+    """Remove hoodie faces hidden by the jacket so the leather does not z-fight the sweatshirt."""
+    import bmesh
+    cx, cy, face, jaw = face_axis(mesh, arm)
+    neck = arm.matrix_world @ arm.pose.bones['Bip01 Neck'].head
+    hem_z = 1.005
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    bm.faces.ensure_lookup_table()
+    drop = []
+    for f in bm.faces:
+        mat = mesh.material_slots[f.material_index].material if mesh.material_slots else None
+        name = (mat.name if mat else '').lower()
+        if name.split('.')[0] != 'shirt':
+            continue
+        poly = mesh.data.polygons[f.index]
+        if poly_weight(mesh, poly, ('Hand', 'Foot', 'Toe', 'Thigh', 'Calf')) > 0.38:
+            continue
+        c = mesh.matrix_world @ f.calc_center_median()
+        if c.z < hem_z or c.z > neck.z + 0.02:
+            continue
+        forward = (c.y - cy) * face
+        # Grey hoodie stays visible in the open front and in the bunched hood.
+        if forward > 0.012 and abs(c.x - cx) < 0.072 and c.z < neck.z - 0.01:
+            continue
+        if forward < -0.015 and c.z > neck.z - 0.05:
+            continue
+        drop.append(f)
+    if drop:
+        bmesh.ops.delete(bm, geom=drop, context='FACES')
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    bm.to_mesh(mesh.data)
+    bm.free()
+    mesh.data.update()
+    print('  stripped hoodie faces', len(drop))
+    # Sink the remaining front panel so the open jacket reads in front of the hoodie.
+    inv = mesh.matrix_world.inverted()
+    sunk = 0
+    for v in mesh.data.vertices:
+        w = mesh.matrix_world @ v.co
+        if w.z < hem_z or w.z > neck.z:
+            continue
+        if (w.y - cy) * face < 0.01:
+            continue
+        if abs(w.x - cx) > 0.07:
+            continue
+        w.y = w.y - face * 0.004
+        v.co = inv @ w
+        sunk += 1
+    mesh.data.update()
+    print('  sank hoodie front', sunk)
+    # Pull whatever hoodie remains under the shell in toward the spine.
+    pulled = 0
+    for v in mesh.data.vertices:
+        w = mesh.matrix_world @ v.co
+        if w.z < hem_z - 0.01 or w.z > neck.z + 0.01:
+            continue
+        if vert_weight(mesh, v.index, ('Head', 'Hand')) > 0.35:
+            continue
+        forward = (w.y - cy) * face
+        if forward < -0.02 and w.z > neck.z - 0.06:
+            continue
+        # Leave the open-front panel where it is so the grey hoodie shows in the zip gap.
+        if forward > 0.015 and abs(w.x - cx) < 0.085:
+            continue
+        w.x = cx + (w.x - cx) * 0.92
+        w.y = cy + (w.y - cy) * 0.88
+        v.co = inv @ w
+        pulled += 1
+    mesh.data.update()
+    print('  pulled hoodie under shell', pulled)
+
+
+def tuck_under_jacket(mesh, arm):
+    """Pull the hoodie torso and sleeves in so the leather shell sits outside them."""
+    cx, cy, face, jaw = face_axis(mesh, arm)
+    neck = arm.matrix_world @ arm.pose.bones['Bip01 Neck'].head
+    inv = mesh.matrix_world.inverted()
+    moved = 0
+    for v in mesh.data.vertices:
+        if vert_weight(mesh, v.index, ('Head', 'Hand', 'Foot', 'Toe', 'Thigh', 'Calf')) > 0.40:
+            continue
+        w = mesh.matrix_world @ v.co
+        if w.z < 0.97 or w.z > neck.z + 0.03:
+            continue
+        forward = (w.y - cy) * face
+        # Keep the hood and the panel that shows through the open zip.
+        if forward > 0.02 and abs(w.x - cx) < 0.09 and w.z < neck.z - 0.01:
+            continue
+        # Keep the hood. Shrink the chest, back, and sleeves under the jacket.
+        sleeve = vert_weight(mesh, v.index, ('UpperArm', 'Forearm')) > 0.28
+        scale = 0.80 if sleeve else 0.82
+        w.x = cx + (w.x - cx) * scale
+        w.y = cy + (w.y - cy) * scale
+        v.co = inv @ w
+        moved += 1
+    mesh.data.update()
+    print('  tucked hoodie verts', moved)
+
+
+def add_leather_jacket(arm, mesh, maps):
+    """Open-zip waist jacket: collar, chest pocket, plain hem and cuffs, no bomber ribbing."""
+    import bmesh
+    cx, cy, face, jaw = face_axis(mesh, arm)
+    neck = arm.matrix_world @ arm.pose.bones['Bip01 Neck'].head
+    hem_z = 0.99
+
+    jacket = mesh.copy()
+    jacket.data = mesh.data.copy()
+    jacket.name = 'leather_jacket'
+    bpy.context.collection.objects.link(jacket)
+    jacket.modifiers.clear()
+    world = mesh.matrix_world.copy()
+    jacket.parent = None
+    jacket.matrix_world = world
+
+    bm = bmesh.new()
+    bm.from_mesh(jacket.data)
+    bm.faces.ensure_lookup_table()
+    drop = []
+    for f in bm.faces:
+        poly = jacket.data.polygons[f.index]
+        mat = jacket.material_slots[poly.material_index].material if jacket.material_slots else None
+        name = (mat.name if mat else '').lower()
+        if 'head' in name or 'opacity' in name:
+            drop.append(f)
+            continue
+        if poly_weight(jacket, poly, ('Foot', 'Toe', 'Thigh', 'Calf')) > 0.32:
+            drop.append(f)
+            continue
+        if poly_weight(jacket, poly, ('Hand',)) > 0.72:
+            drop.append(f)
+            continue
+        c = jacket.matrix_world @ f.calc_center_median()
+        behind = (c.y - neck.y) * (-face)
+        # Drop the hood. Keep the front chest so the jacket still covers the torso.
+        if c.z > neck.z + 0.008 or (behind > 0.018 and c.z > neck.z - 0.025):
+            drop.append(f)
+            continue
+        if c.z < hem_z - 0.04:
+            drop.append(f)
+    bmesh.ops.delete(bm, geom=drop, context='FACES')
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+
+    # Clean waist hem.
+    hem_geom = list(bm.faces) + list(bm.edges) + list(bm.verts)
+    bmesh.ops.bisect_plane(
+        bm, geom=hem_geom, dist=0.0001,
+        plane_co=(cx, cy, hem_z), plane_no=(0.0, 0.0, 1.0),
+        clear_inner=False, clear_outer=False,
+    )
+    below = [f for f in bm.faces if (jacket.matrix_world @ f.calc_center_median()).z < hem_z - 0.001]
+    if below:
+        bmesh.ops.delete(bm, geom=below, context='FACES')
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+
+    # Smooth the hoodie folds so the shell reads as leather, not a quilted sweatshirt.
+    bm.to_mesh(jacket.data)
+    bm.free()
+    jacket.data.update()
+    smooth = jacket.modifiers.new('smooth', 'SMOOTH')
+    smooth.factor = 0.55
+    smooth.iterations = 8
+    bpy.context.view_layer.objects.active = jacket
+    jacket.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
+
+    bm = bmesh.new()
+    bm.from_mesh(jacket.data)
+    bm.normal_update()
+    for v in bm.verts:
+        v.co = v.co + v.normal * 0.038
+
+    # Cut a centre seam on the front only, then open the panels. The back stays closed.
+    bm.faces.ensure_lookup_table()
+    front = _front_geom(bm, jacket, cy, face)
+    if front:
+        cut = bmesh.ops.bisect_plane(
+            bm, geom=front, dist=0.0001,
+            plane_co=(cx, cy, 0.0), plane_no=(1.0, 0.0, 0.0),
+            clear_inner=False, clear_outer=False,
+        )
+        seam = []
+        for e in cut.get('geom_cut', []):
+            if not isinstance(e, bmesh.types.BMEdge):
+                continue
+            mid = jacket.matrix_world @ ((e.verts[0].co + e.verts[1].co) * 0.5)
+            if (mid.y - cy) * face < 0.004:
+                continue
+            if mid.z < hem_z - 0.005 or mid.z > neck.z + 0.04:
+                continue
+            seam.append(e)
+        if seam:
+            bmesh.ops.split_edges(bm, edges=seam)
+        print('  jacket seam edges', len(seam))
+
+    inv_j = jacket.matrix_world.inverted()
+    opened = 0
+    for v in bm.verts:
+        w = jacket.matrix_world @ v.co
+        forward = (w.y - cy) * face
+        if forward < 0.008 or w.z < hem_z - 0.002 or w.z > neck.z + 0.03:
+            continue
+        dist = abs(w.x - cx)
+        if dist > 0.11:
+            continue
+        t = float(np.clip((w.z - hem_z) / max(0.18, neck.z - hem_z), 0.0, 1.0))
+        fall = 1.0 - dist / 0.11
+        half = (0.018 + 0.058 * (t ** 0.9)) * fall
+        side = 1.0 if w.x >= cx else -1.0
+        # Keep a small gap at the hem and a wider V at the chest.
+        if dist < half:
+            w.x = cx + side * half
+            w.y = w.y + face * 0.004 * fall
+            v.co = inv_j @ w
+            opened += 1
+    print('  jacket opened verts', opened)
+
+    # The hoodie topology makes the split edge jagged. Ease each front boundary onto a clean V.
+    bm.verts.ensure_lookup_table()
+    for v in bm.verts:
+        if not v.is_boundary:
+            continue
+        w = jacket.matrix_world @ v.co
+        forward = (w.y - cy) * face
+        if forward < 0.01 or w.z < hem_z + 0.01 or w.z > neck.z + 0.02:
+            continue
+        if abs(w.x - cx) > 0.12:
+            continue
+        t = float(np.clip((w.z - hem_z) / max(0.18, neck.z - hem_z), 0.0, 1.0))
+        half = 0.018 + 0.058 * (t ** 0.9)
+        side = 1.0 if w.x >= cx else -1.0
+        w.x = cx + side * half
+        v.co = inv_j @ w
+
+    # Snap only the hem boundary to a straight waist. Moving every low vert made the open front spike.
+    for v in bm.verts:
+        if not v.is_boundary:
+            continue
+        w = jacket.matrix_world @ v.co
+        if w.z < hem_z + 0.012 and abs(w.x - cx) > 0.02:
+            w.z = hem_z
+            v.co = inv_j @ w
+
+    # Plain cuffs: ease the sleeve end toward one radius so the hoodie rib does not read as a bomber cuff.
+    for bone in ('Bip01 L Hand', 'Bip01 R Hand'):
+        hand = arm.matrix_world @ arm.pose.bones[bone].head
+        forearm = arm.pose.bones.get(bone.replace('Hand', 'Forearm'))
+        if forearm is None:
+            continue
+        axis = hand - (arm.matrix_world @ forearm.head)
+        if axis.length < 1e-5:
+            continue
+        axis.normalize()
+        cuff = []
+        for v in bm.verts:
+            w = jacket.matrix_world @ v.co
+            if (w - hand).length < 0.075:
+                cuff.append(v)
+        if len(cuff) < 6:
+            continue
+        radii = []
+        for v in cuff:
+            w = jacket.matrix_world @ v.co
+            radial = (w - hand) - axis * (w - hand).dot(axis)
+            radii.append(radial.length)
+        target = float(np.median(radii))
+        for v in cuff:
+            w = jacket.matrix_world @ v.co
+            along = axis * (w - hand).dot(axis)
+            radial = (w - hand) - along
+            if radial.length > 1e-5:
+                radial = radial.normalized() * (radial.length * 0.45 + target * 0.55)
+            w = hand + along + radial
+            v.co = inv_j @ w
+
+    bm.normal_update()
+    bm.to_mesh(jacket.data)
+    bm.free()
+    jacket.data.update()
+    bpy.context.view_layer.objects.active = jacket
+    jacket.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+    solid = jacket.modifiers.new('solid', 'SOLIDIFY')
+    solid.thickness = 0.006
+    solid.offset = 1.0
+    bpy.context.view_layer.objects.active = jacket
+    jacket.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=solid.name)
+
+    # Solidify closes the shell, so the hem is no longer a boundary. Flatten the torso waist only.
+    inv_hem = jacket.matrix_world.inverted()
+    for v in jacket.data.vertices:
+        w = jacket.matrix_world @ v.co
+        if abs(w.x - cx) < 0.195 and hem_z - 0.01 < w.z < hem_z + 0.078:
+            w.z = hem_z + max(0.0, w.z - (hem_z + 0.010)) * 0.08
+            v.co = inv_hem @ w
+    jacket.data.update()
+
+    extras = [make_collar(arm, mesh, cx, cy, face, neck), make_pocket(jacket, cx, cy, face)]
+    extras.extend(make_zip_teeth(jacket, cx, cy, face, hem_z, neck.z))
+    for extra in extras:
+        if extra is None:
+            continue
+        bpy.ops.object.select_all(action='DESELECT')
+        extra.select_set(True)
+        jacket.select_set(True)
+        bpy.context.view_layer.objects.active = jacket
+        bpy.ops.object.join()
+
+    bpy.context.view_layer.objects.active = jacket
+    jacket.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.02)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    jacket.data.materials.clear()
+    jacket.data.materials.append(make_mat('leather', maps['leather'], maps['leather_n'], roughness_path=maps['leather_r']))
+
+    copy_weights(mesh, jacket)
+    skin_to_arm(jacket, arm)
+    zs = [(jacket.matrix_world @ v.co).z for v in jacket.data.vertices]
+    print('  jacket verts', len(jacket.data.vertices), 'faces', len(jacket.data.polygons), 'z', round(min(zs), 3), round(max(zs), 3))
+    return jacket
+
+
+def make_collar(arm, mesh, cx, cy, face, neck):
+    """Folded leather collar that wraps the neck and opens at the zip."""
+    import bmesh
+    bm = bmesh.new()
+    # Sweep from one front tip, around the back, to the other. Leave the zip open.
+    start = 0.46
+    end = math.tau - 0.46
+    segs = 28
+    stand = []
+    fold = []
+    for i in range(segs + 1):
+        t = i / segs
+        a = start + (end - start) * t
+        # 0 at the back, 1 at either front tip.
+        frontness = max(0.0, math.cos(a))
+        radius = 0.068 + 0.008 * frontness
+        x = cx + math.sin(a) * radius
+        y = cy + face * math.cos(a) * radius
+        z_top = neck.z + 0.010 - 0.016 * frontness
+        stand.append(bm.verts.new((x, y, z_top)))
+        # The fold lies on the chest at the front and sits closer at the nape.
+        out = 0.020 + 0.042 * frontness
+        drop = 0.024 + 0.055 * frontness
+        fold.append(bm.verts.new((
+            cx + math.sin(a) * (radius + out),
+            cy + face * math.cos(a) * (radius + out * 0.85),
+            z_top - drop,
+        )))
+    bm.verts.ensure_lookup_table()
+    for i in range(segs):
+        bm.faces.new((stand[i], stand[i + 1], fold[i + 1], fold[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh_data = bpy.data.meshes.new('collar')
+    bm.to_mesh(mesh_data)
+    bm.free()
+    obj = bpy.data.objects.new('collar', mesh_data)
+    bpy.context.collection.objects.link(obj)
+    solid = obj.modifiers.new('solid', 'SOLIDIFY')
+    solid.thickness = 0.005
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=solid.name)
+    zs = [(obj.matrix_world @ v.co).z for v in obj.data.vertices]
+    print('  collar z', round(min(zs), 3), round(max(zs), 3))
+    return obj
+
+
+def make_pocket(jacket, cx, cy, face):
+    """Chest pocket on the wearer's left, which is the viewer's right in the front view."""
+    side = -1.0 if face > 0 else 1.0
+    target = None
+    best = 1e9
+    want_x = cx + side * 0.090
+    want_z = 1.28
+    for v in jacket.data.vertices:
+        w = jacket.matrix_world @ v.co
+        forward = (w.y - cy) * face
+        if forward < 0.025:
+            continue
+        d = (w.x - want_x) ** 2 + (w.z - want_z) ** 2
+        if d < best:
+            best = d
+            target = w.copy()
+    if target is None:
+        print('  pocket skipped')
+        return None
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(target.x, target.y + face * 0.010, target.z))
+    pocket = bpy.context.active_object
+    pocket.name = 'pocket'
+    pocket.scale = (0.062, 0.008, 0.054)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(target.x, target.y + face * 0.014, target.z + 0.018))
+    zipf = bpy.context.active_object
+    zipf.scale = (0.048, 0.003, 0.004)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    zipf.select_set(True)
+    pocket.select_set(True)
+    bpy.context.view_layer.objects.active = pocket
+    bpy.ops.object.join()
+    print('  pocket at', round(target.x, 3), round(target.y, 3), round(target.z, 3))
+    return pocket
+
+
+def make_zip_teeth(jacket, cx, cy, face, hem_z, neck_z):
+    """Zip tapes along the open front so the gap reads as an open jacket."""
+    teeth = []
+    for side in (-1.0, 1.0):
+        samples = []
+        for v in jacket.data.vertices:
+            w = jacket.matrix_world @ v.co
+            if (w.y - cy) * face < 0.02:
+                continue
+            if w.z < hem_z + 0.01 or w.z > neck_z:
+                continue
+            if (w.x - cx) * side < 0.008:
+                continue
+            if abs(w.x - cx) > 0.08:
+                continue
+            samples.append(w)
+        if len(samples) < 4:
+            continue
+        # Follow the opened edge in short bands so the tape tracks the V.
+        z0 = min(p.z for p in samples)
+        z1 = max(p.z for p in samples)
+        bands = 7
+        for b in range(bands):
+            za = z0 + (z1 - z0) * b / bands
+            zb = z0 + (z1 - z0) * (b + 1) / bands
+            band = [p for p in samples if za - 0.004 <= p.z <= zb + 0.004]
+            if len(band) < 2:
+                continue
+            band.sort(key=lambda p: abs(p.x - cx))
+            edge = band[: max(2, len(band) // 5)]
+            x = sum(p.x for p in edge) / len(edge)
+            y = sum(p.y for p in edge) / len(edge)
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x, y + face * 0.004, (za + zb) * 0.5))
+            tape = bpy.context.active_object
+            tape.name = 'zip'
+            tape.scale = (0.005, 0.0024, max(0.012, (zb - za) * 0.52))
+            bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+            teeth.append(tape)
+    print('  zip tapes', len(teeth))
+    return teeth
+
+
+
+def classify_player(mesh, paths, original_index):
+    """Weight-based slots for the hoodie body. The leather jacket is a separate mesh."""
+    head_im = bpy.data.images.load(paths['head'])
+    head_arr = pixels(head_im)
+    uv = mesh.data.uv_layers.active.data
+    slot = {'skin': 0, 'eyes': 1, 'hair': 2, 'cloth': 3, 'pants': 4, 'shirt': 5, 'tie': 6, 'skin_body': 7, 'leather': 8, 'beanie': 9}
+    counts = {k: 0 for k in slot}
+    for poly in mesh.data.polygons:
+        us = [uv[li].uv for li in poly.loop_indices]
+        u = sum(p.x for p in us) / len(us)
+        v = sum(p.y for p in us) / len(us)
+        src = original_index[poly.index]
+        if src == 'opacity':
+            key = 'hair'
+        elif src == 'head':
+            c = sample(head_arr, u, v)
+            if v < 0.32 and is_eye_pixel(c):
+                key = 'eyes'
+            else:
+                key = 'skin'
+        elif poly_weight(mesh, poly, ('Foot', 'Toe')) > 0.22:
+            key = 'cloth'
+        elif poly_weight(mesh, poly, ('Thigh', 'Calf')) > 0.28 or poly_weight(mesh, poly, ('Pelvis',)) > 0.45:
+            key = 'pants'
+        elif poly_weight(mesh, poly, ('Hand',)) > 0.35:
+            key = 'skin_body'
+        else:
+            key = 'shirt'
+        poly.material_index = slot[key]
+        counts[key] += 1
+    print('  faces', counts)
+
+
+def shrink_forehead_hair(mesh, arm):
+    """Pull scalp hair in so the beanie covers the hairline instead of sitting on a hair shell."""
+    head = arm.pose.bones.get('Bip01 Head')
+    if head is None:
+        return
+    jaw = (arm.matrix_world @ head.head).z
+    cx, cy, face, _jaw = face_axis(mesh, arm)
+    target = mesh.matrix_world.inverted() @ (arm.matrix_world @ head.head)
+    hair = set()
+    for poly in mesh.data.polygons:
+        mat = mesh.material_slots[poly.material_index].material if mesh.material_slots else None
+        name = (mat.name if mat else '').lower()
+        if 'opacity' in name or name == 'hair' or name.startswith('hair.'):
+            hair.update(poly.vertices)
+    moved = 0
+    for vi in hair:
+        v = mesh.data.vertices[vi]
+        w = mesh.matrix_world @ v.co
+        if w.z < jaw + 0.02:
+            continue
+        # Leave a little sideburn on the face. Everything else goes under the cap.
+        forward = (w.y - cy) * face
+        if forward > 0.07 and w.z < jaw + 0.10:
+            v.co = target + (v.co - target) * 0.72
+        else:
+            v.co = target + (v.co - target) * 0.55
+        moved += 1
+    mesh.data.update()
+    print('  shrunk hair verts', moved)
+
+
+def material_origin(mesh):
+    original = []
+    for poly in mesh.data.polygons:
+        mat = mesh.material_slots[poly.material_index].material if mesh.material_slots else None
+        name = (mat.name if mat else '').lower()
+        if 'opacity' in name:
+            original.append('opacity')
+        elif 'head' in name:
+            original.append('head')
+        else:
+            original.append('body')
+    return original
+
+
+def swap_younger_head(arm, mesh):
+    """Put Male_Adult_08's younger, full head on the Male_Adult_20 body."""
+    import bmesh
+    before = set(bpy.data.objects)
+    fbx = os.path.join(SRC, 'Male_Adult_08', 'Export', 'Male_Adult_08_facial.fbx')
+    bpy.ops.import_scene.fbx(filepath=fbx, automatic_bone_orientation=False)
+    yarm = next(o for o in bpy.data.objects if o not in before and o.type == 'ARMATURE')
+    ymesh = next(o for o in bpy.data.objects if o not in before and o.type == 'MESH')
+    if ymesh.data.shape_keys:
+        ymesh.shape_key_clear()
+    align_to_anim_rest(yarm, ymesh, 'm')
+
+    # Keep the younger head and its hair cards. Drop the shirt body.
+    bm = bmesh.new()
+    bm.from_mesh(ymesh.data)
+    drop = []
+    for f in bm.faces:
+        mat = ymesh.material_slots[f.material_index].material if ymesh.material_slots else None
+        name = (mat.name if mat else '').lower()
+        if 'head' not in name and 'opacity' not in name:
+            drop.append(f)
+    bmesh.ops.delete(bm, geom=drop, context='FACES')
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    bm.to_mesh(ymesh.data)
+    bm.free()
+    ymesh.data.update()
+
+    # Drop the older head from the player body.
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    drop = []
+    for f in bm.faces:
+        mat = mesh.material_slots[f.material_index].material if mesh.material_slots else None
+        name = (mat.name if mat else '').lower()
+        if 'head' in name or 'opacity' in name:
+            drop.append(f)
+    bmesh.ops.delete(bm, geom=drop, context='FACES')
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    bm.to_mesh(mesh.data)
+    bm.free()
+    mesh.data.update()
+
+    # Match the younger head to the player neck. Jaw height is shared; width can differ a little.
+    bpy.context.view_layer.update()
+    src_neck = arm.matrix_world @ arm.pose.bones['Bip01 Neck'].head
+    dst_neck = yarm.matrix_world @ yarm.pose.bones['Bip01 Neck'].head
+    shift = src_neck - dst_neck
+    inv = ymesh.matrix_world.inverted()
+    for v in ymesh.data.vertices:
+        w = ymesh.matrix_world @ v.co
+        v.co = inv @ (w + shift)
+    ymesh.data.update()
+
+    bpy.ops.object.select_all(action='DESELECT')
+    ymesh.select_set(True)
+    mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
+    bpy.ops.object.join()
+    mesh = bpy.context.view_layer.objects.active
+
+    # The joined head keeps its own weights. Make sure the armature still drives it.
+    if not any(m.type == 'ARMATURE' for m in mesh.modifiers):
+        mod = mesh.modifiers.new('Armature', 'ARMATURE')
+        mod.object = arm
+    else:
+        for m in mesh.modifiers:
+            if m.type == 'ARMATURE':
+                m.object = arm
+    mesh.parent = arm
+
+    for o in list(bpy.data.objects):
+        if o not in before and o != mesh and o != arm:
+            bpy.data.objects.remove(o, do_unlink=True)
+    print('  swapped younger head', 'verts', len(mesh.data.vertices), 'mats', [s.material.name if s.material else None for s in mesh.material_slots])
+    return mesh
+
+
 def decimate_lod(mesh, ratio=0.48):
+    # Decimate has to run on the rest mesh. An armature modifier in front of it warps the collapse.
+    saved = []
+    for m in list(mesh.modifiers):
+        if m.type == 'ARMATURE':
+            saved.append(m.object)
+            mesh.modifiers.remove(m)
     mod = mesh.modifiers.new('lod', 'DECIMATE')
     mod.ratio = ratio
     mod.use_collapse_triangulate = True
     bpy.context.view_layer.objects.active = mesh
     mesh.select_set(True)
     bpy.ops.object.modifier_apply(modifier=mod.name)
+    for arm in saved:
+        back = mesh.modifiers.new('Armature', 'ARMATURE')
+        back.object = arm
 
 
 def build_one(spec):
@@ -990,8 +2156,18 @@ def build_one(spec):
     paths = prep_textures(spec)
     clear()
     arm, mesh, original = import_avatar(spec)
+    jacket = None
     if spec['recolor'] == 'player':
-        paint_player_from_mesh(mesh, paths['body'])
+        paint_hoodie_body(mesh, paths['body'])
+        slim_sneakers(mesh)
+        mesh = swap_younger_head(arm, mesh)
+        original = material_origin(mesh)
+        shrink_forehead_hair(mesh, arm)
+        hide_hair(mesh, arm)
+        shrink_side_hair(mesh, arm)
+        maps = leather_maps(os.path.join(WORK, spec['out']))
+        jacket = add_leather_jacket(arm, mesh, maps)
+        tuck_under_jacket(mesh, arm)
     # materials
     mesh.data.materials.clear()
     for name, color, normal, alpha in [
@@ -1007,17 +2183,28 @@ def build_one(spec):
         ('beanie', paths['body'], paths['cloth_n'], False),
     ]:
         mesh.data.materials.append(make_mat(name, color, normal, alpha))
-    classify_and_assign(mesh, paths, spec['recolor'] == 'detective', original)
+    if spec['recolor'] == 'player':
+        classify_player(mesh, paths, original)
+        strip_hoodie_under_jacket(mesh, arm)
+    else:
+        classify_and_assign(mesh, paths, spec['recolor'] == 'detective', original)
     if paths.get('beanie'):
         hide_hair(mesh, arm)
         add_beanie(arm, mesh)
-    bake_anims(arm, spec['sex'])
+    if os.environ.get('ROCKET_PREVIEW') != '1':
+        bake_anims(arm, spec['sex'])
     # drop unused images
     lod0 = os.path.join(OUT, spec['out'] + '.glb')
     export_glb(lod0, arm)
     tris = sum(len(p.vertices) - 2 for p in mesh.data.polygons)
+    if jacket is not None:
+        tris += sum(len(p.vertices) - 2 for p in jacket.data.polygons)
     print('  lod0 tris', tris, '->', lod0)
+    if os.environ.get('ROCKET_PREVIEW') == '1':
+        return
     decimate_lod(mesh, 0.48)
+    if jacket is not None:
+        decimate_lod(jacket, 0.62)
     lod1 = os.path.join(OUT, spec['out'] + '_lod1.glb')
     export_glb(lod1, arm)
     tris1 = sum(len(p.vertices) - 2 for p in mesh.data.polygons)

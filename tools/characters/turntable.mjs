@@ -27,8 +27,9 @@ const gltf = await loader.loadAsync('/${glb}');
 const root = gltf.scene;
 scene.add(root);
 root.updateMatrixWorld(true);
+root.updateMatrixWorld(true);
 const box = new THREE.Box3().setFromObject(root);
-const h = box.max.y - box.min.y;
+const h = Math.max(0.5, box.max.y - box.min.y);
 root.position.y -= box.min.y;
 root.position.x -= (box.min.x + box.max.x) * 0.5;
 root.position.z -= (box.min.z + box.max.z) * 0.5;
@@ -36,10 +37,13 @@ const mixer = new THREE.AnimationMixer(root);
 const idle = gltf.animations.find(a => a.name === 'Idle');
 if (idle) mixer.clipAction(idle).play();
 mixer.update(0.4);
+root.updateMatrixWorld(true);
+// 2.35 m cropped a 1.8 m figure at this field of view. Fit the whole body, beanie to shoes.
+const dist = (h * 0.54) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
 const shots = [];
 for (let i = 0; i < 6; i++) {
   const a = i / 6 * Math.PI * 2;
-  camera.position.set(Math.sin(a) * 2.35, h * 0.52, Math.cos(a) * 2.35);
+  camera.position.set(Math.sin(a) * dist, h * 0.50, Math.cos(a) * dist);
   camera.lookAt(0, h * 0.50, 0);
   renderer.render(scene, camera);
   shots.push(canvas.toDataURL('image/png'));
