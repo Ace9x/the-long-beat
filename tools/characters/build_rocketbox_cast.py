@@ -242,6 +242,13 @@ def younger_player_face(arr):
     if np.any(hollow) and np.any(lift):
         fill = np.median(rgb[lift], axis=0)
         rgb[hollow] = np.clip(rgb[hollow] * 0.70 + fill * 0.30, 0, 1)
+    # Light stubble along the jaw and upper lip. Keep it a shade, not a beard.
+    jaw = skin & (rows > h * 0.30) & (rows < h * 0.52) & (cols > w * 0.34) & (cols < w * 0.66)
+    lip = skin & (rows > h * 0.50) & (rows < h * 0.58) & (cols > w * 0.42) & (cols < w * 0.58)
+    grain = ((np.arange(w)[None, :] * 3 + np.arange(h)[:, None] * 5) % 7) < 3
+    stubble = (jaw | lip) & grain & (L > 0.22)
+    if np.any(stubble):
+        rgb[stubble] = np.clip(rgb[stubble] * 0.78 + np.array([0.16, 0.11, 0.09]) * 0.22, 0, 1)
     arr[..., :3] = rgb
     return arr
 
@@ -635,13 +642,18 @@ def bake_anims(dst, sex):
         for f in range(f0, f1 + 1):
             bpy.context.scene.frame_set(f)
             bpy.context.view_layer.update()
-            for pb in dst.pose.bones:
+            # Local copies assume both rests match. After the idle bake the avatar rest
+            # is arms-down, while the clip rest is still the A-pose, so match armature space.
+            bones = sorted(dst.pose.bones, key=lambda b: len(b.parent_recursive))
+            for pb in bones:
                 sb = src.pose.bones.get(pb.name)
                 if not sb:
                     continue
                 pb.rotation_mode = 'QUATERNION'
-                pb.rotation_quaternion = sb.rotation_quaternion.copy()
-                pb.location = sb.location.copy()
+                pb.matrix = sb.matrix.copy()
+                bpy.context.view_layer.update()
+            for pb in dst.pose.bones:
+                pb.rotation_mode = 'QUATERNION'
                 pb.keyframe_insert('rotation_quaternion', frame=f - f0 + 1)
                 pb.keyframe_insert('location', frame=f - f0 + 1)
         baked.append(new)
@@ -969,6 +981,15 @@ def knit_image(size=256):
     arr[..., 3] = 1
     img.colorspace_settings.name = 'sRGB'
     write_pixels(img, arr)
+    nimg = bpy.data.images.new('beanie_knit_n', size, size, alpha=False)
+    narr = np.zeros((size, size, 4), dtype=np.float32)
+    narr[..., 0] = np.clip(0.5 + 0.22 * np.cos(xx * (2.0 * math.pi * 18.0 / size)), 0, 1)
+    narr[..., 1] = np.clip(0.5 + 0.10 * np.cos(yy * (2.0 * math.pi * 42.0 / size)), 0, 1)
+    narr[..., 2] = 0.92
+    narr[..., 3] = 1
+    nimg.colorspace_settings.name = 'Non-Color'
+    write_pixels(nimg, narr)
+    img['knit_n'] = nimg.name
     return img
 
 
@@ -1124,6 +1145,10 @@ def add_beanie(arm, mesh=None):
     knit = knit_image()
     knit_path = os.path.join(WORK, 'beanie_knit.png')
     save_png(knit, knit_path)
+    knit_n = bpy.data.images.get('beanie_knit_n')
+    knit_n_path = os.path.join(WORK, 'beanie_knit_n.png')
+    if knit_n:
+        save_png(knit_n, knit_n_path, True)
     # Saving can drop the generated datablock. Reload the PNG so the export keeps the knit.
     knit = bpy.data.images.load(knit_path)
     knit.colorspace_settings.name = 'sRGB'
@@ -1133,6 +1158,14 @@ def add_beanie(arm, mesh=None):
     tex = mat.node_tree.nodes.new('ShaderNodeTexImage')
     tex.image = knit
     mat.node_tree.links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+    if knit_n and os.path.exists(knit_n_path):
+        ntex = mat.node_tree.nodes.new('ShaderNodeTexImage')
+        ntex.image = bpy.data.images.load(knit_n_path)
+        ntex.image.colorspace_settings.name = 'Non-Color'
+        nmap = mat.node_tree.nodes.new('ShaderNodeNormalMap')
+        nmap.inputs['Strength'].default_value = 1.35
+        mat.node_tree.links.new(ntex.outputs['Color'], nmap.inputs['Color'])
+        mat.node_tree.links.new(nmap.outputs['Normal'], bsdf.inputs['Normal'])
     bpy.ops.object.select_all(action='DESELECT')
     bpy.context.view_layer.objects.active = beanie
     beanie.select_set(True)
@@ -1238,11 +1271,12 @@ def paint_hoodie_body(mesh, body_path):
     rgb = arr[..., :3]
     L = lum(rgb)
     # Slightly above the turnaround hexes so the night grade still reads the denim.
-    jeans = hex_rgb('#3E4E66')
-    jeans_fade = hex_rgb('#627080')
+    jeans = hex_rgb('#2C3C56')
+    jeans_fade = hex_rgb('#4E5E74')
     shoe = hex_rgb('#D7CFC6')
-    shoe_sole = hex_rgb('#C9C0B6')
-    hoodie = hex_rgb('#595959')
+    shoe_sole = hex_rgb('#8E867C')
+    hoodie = hex_rgb('#6E6E70')
+    hand_skin = hex_rgb('#B88978')
 
     def tint(mask, base, gain):
         if not np.any(mask):
@@ -1255,6 +1289,10 @@ def paint_hoodie_body(mesh, body_path):
     cloth = masks['cloth'] & ~masks['hand'] & ~pants & ~shoes
     tint(cloth, hoodie, 0.28)
     tint(pants, jeans, 0.34)
+    hands_m = masks['hand']
+    if np.any(hands_m):
+        shade = np.clip(L / 0.42, 0.62, 1.18)
+        rgb[hands_m] = np.clip(hand_skin * shade[hands_m][:, None], 0, 1)
     fade = pants & (L > 0.22)
     if np.any(fade):
         rgb[fade] = np.clip(rgb[fade] * 0.40 + jeans_fade * 0.60, 0, 1)
@@ -1317,9 +1355,9 @@ def slim_sneakers(mesh):
             # Drop the ankle collar so the shoe reads as a low-top, not a boot.
             if w.z > collar:
                 w.z = collar + (w.z - collar) * 0.08
-            # Thin the rubber sole. Leave the toe box length alone.
+            # Keep a visible sole so the shoe meets the pavement. Leave the toe box length alone.
             if w.z < sole_top:
-                w.z = zmin + (w.z - zmin) * 0.22
+                w.z = zmin + (w.z - zmin) * 0.55
             w.x = cx + (w.x - cx) * 0.84
             w.y = cy + (w.y - cy) * 0.97
             mesh.data.vertices[i].co = inv @ w
@@ -1413,10 +1451,10 @@ def leather_maps(outdir, size=1024):
     crease = np.clip(crease * 1.25, 0.0, 1.0)
     wear = np.clip(0.56 + 0.12 * blotch + 0.07 * grain - 0.24 * crease, 0.0, 1.0)
 
-    # Mid hide sits above the turnaround sample so the night grade still reads the panels.
-    base = hex_rgb('#56483E')
-    hi = hex_rgb('#6E6258')
-    dark = hex_rgb('#3C322C')
+    # Darker, warmer hide so the jacket separates from the grey hoodie under sodium light.
+    base = hex_rgb('#4A3A32')
+    hi = hex_rgb('#6A5648')
+    dark = hex_rgb('#2C221C')
     albedo = np.zeros((size, size, 4), dtype=np.float32)
     mix = wear[..., None]
     albedo[..., :3] = np.clip(dark * (1.0 - mix) + base * mix, 0, 1)
@@ -1437,7 +1475,7 @@ def leather_maps(outdir, size=1024):
     n[..., 3] = 1
 
     rough = np.zeros((size, size, 4), dtype=np.float32)
-    r = np.clip(0.50 + 0.28 * crease - 0.12 * wear + 0.05 * (1.0 - grain), 0.34, 0.82)
+    r = np.clip(0.36 + 0.30 * crease - 0.10 * wear + 0.04 * (1.0 - grain), 0.22, 0.72)
     rough[..., 0] = r
     rough[..., 1] = r
     rough[..., 2] = r
@@ -1612,6 +1650,41 @@ def tuck_under_jacket(mesh, arm):
     print('  tucked hoodie verts', moved)
 
 
+def seat_sleeves(jacket, arm):
+    """Pull inflated sleeves back toward the arm so they meet the torso instead of hanging off the hips."""
+    inv = jacket.matrix_world.inverted()
+    moved = 0
+    for side, sign in (('L', 1.0), ('R', -1.0)):
+        shoulder = arm.matrix_world @ arm.pose.bones[f'Bip01 {side} UpperArm'].head
+        elbow = arm.matrix_world @ arm.pose.bones[f'Bip01 {side} Forearm'].head
+        wrist = arm.matrix_world @ arm.pose.bones[f'Bip01 {side} Hand'].head
+        for v in jacket.data.vertices:
+            if vert_weight(jacket, v.index, (f'{side} UpperArm', f'{side} Forearm')) < 0.32:
+                continue
+            w = jacket.matrix_world @ v.co
+            # Closest point on the upper-arm or forearm segment.
+            best = None
+            best_d = 1e9
+            for a, b in ((shoulder, elbow), (elbow, wrist)):
+                ab = b - a
+                t = max(0.0, min(1.0, (w - a).dot(ab) / max(ab.length_squared, 1e-8)))
+                p = a + ab * t
+                d = (w - p).length
+                if d < best_d:
+                    best_d = d
+                    best = p
+            if best is None or best_d < 0.045:
+                continue
+            radial = w - best
+            w = best + radial * 0.82
+            # Ease the inner sleeve toward the ribs so the gap at the hip closes.
+            w.x = w.x - sign * 0.012
+            v.co = inv @ w
+            moved += 1
+    jacket.data.update()
+    print('  seated sleeve verts', moved)
+
+
 def add_leather_jacket(arm, mesh, maps):
     """Open-zip waist jacket: collar, chest pocket, plain hem and cuffs, no bomber ribbing."""
     import bmesh
@@ -1687,7 +1760,7 @@ def add_leather_jacket(arm, mesh, maps):
     bm.from_mesh(jacket.data)
     bm.normal_update()
     for v in bm.verts:
-        v.co = v.co + v.normal * 0.038
+        v.co = v.co + v.normal * 0.028
 
     # Cut a centre seam on the front only, then open the panels. The back stays closed.
     bm.faces.ensure_lookup_table()
@@ -1840,6 +1913,7 @@ def add_leather_jacket(arm, mesh, maps):
     jacket.data.materials.append(make_mat('leather', maps['leather'], maps['leather_n'], roughness_path=maps['leather_r']))
 
     copy_weights(mesh, jacket)
+    seat_sleeves(jacket, arm)
     skin_to_arm(jacket, arm)
     zs = [(jacket.matrix_world @ v.co).z for v in jacket.data.vertices]
     print('  jacket verts', len(jacket.data.vertices), 'faces', len(jacket.data.polygons), 'z', round(min(zs), 3), round(max(zs), 3))
@@ -1861,14 +1935,14 @@ def make_collar(arm, mesh, cx, cy, face, neck):
         a = start + (end - start) * t
         # 0 at the back, 1 at either front tip.
         frontness = max(0.0, math.cos(a))
-        radius = 0.068 + 0.008 * frontness
+        radius = 0.074 + 0.010 * frontness
         x = cx + math.sin(a) * radius
         y = cy + face * math.cos(a) * radius
-        z_top = neck.z + 0.010 - 0.016 * frontness
+        z_top = neck.z + 0.018 - 0.012 * frontness
         stand.append(bm.verts.new((x, y, z_top)))
         # The fold lies on the chest at the front and sits closer at the nape.
-        out = 0.020 + 0.042 * frontness
-        drop = 0.024 + 0.055 * frontness
+        out = 0.026 + 0.048 * frontness
+        drop = 0.030 + 0.062 * frontness
         fold.append(bm.verts.new((
             cx + math.sin(a) * (radius + out),
             cy + face * math.cos(a) * (radius + out * 0.85),
@@ -1965,7 +2039,7 @@ def make_zip_teeth(jacket, cx, cy, face, hem_z, neck_z):
             bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x, y + face * 0.004, (za + zb) * 0.5))
             tape = bpy.context.active_object
             tape.name = 'zip'
-            tape.scale = (0.005, 0.0024, max(0.012, (zb - za) * 0.52))
+            tape.scale = (0.007, 0.0032, max(0.012, (zb - za) * 0.52))
             bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
             teeth.append(tape)
     print('  zip tapes', len(teeth))
@@ -1978,7 +2052,7 @@ def classify_player(mesh, paths, original_index):
     head_im = bpy.data.images.load(paths['head'])
     head_arr = pixels(head_im)
     uv = mesh.data.uv_layers.active.data
-    slot = {'skin': 0, 'eyes': 1, 'hair': 2, 'cloth': 3, 'pants': 4, 'shirt': 5, 'tie': 6, 'skin_body': 7, 'leather': 8, 'beanie': 9}
+    slot = {'skin': 0, 'eyes': 1, 'hair': 2, 'cloth': 3, 'pants': 4, 'shirt': 5, 'tie': 6, 'skin_body': 7, 'leather': 8, 'beanie': 9, 'shoe': 10}
     counts = {k: 0 for k in slot}
     for poly in mesh.data.polygons:
         us = [uv[li].uv for li in poly.loop_indices]
@@ -1994,7 +2068,7 @@ def classify_player(mesh, paths, original_index):
             else:
                 key = 'skin'
         elif poly_weight(mesh, poly, ('Foot', 'Toe')) > 0.22:
-            key = 'cloth'
+            key = 'shoe' if 'shoe' in slot else 'cloth'
         elif poly_weight(mesh, poly, ('Thigh', 'Calf')) > 0.28 or poly_weight(mesh, poly, ('Pelvis',)) > 0.45:
             key = 'pants'
         elif poly_weight(mesh, poly, ('Hand',)) > 0.35:
@@ -2181,6 +2255,7 @@ def build_one(spec):
         ('skin', paths['body'], paths['body_n'], False),
         ('leather', paths['body'], paths['cloth_n'], False),
         ('beanie', paths['body'], paths['cloth_n'], False),
+        ('shoe', paths['body'], paths['cloth_n'], False),
     ]:
         mesh.data.materials.append(make_mat(name, color, normal, alpha))
     if spec['recolor'] == 'player':

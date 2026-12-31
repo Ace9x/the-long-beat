@@ -56,7 +56,7 @@ export class StylizedMaterials {
     if (!m.userData.adopted && m.userData.paintMask) { paintMaskPatch(m); useEnv(m, 1.1); }
     if (!m.userData.adopted && /glass/i.test(m.name)) useEnv(m, 1.3);
     if (!m.userData.adopted) {
-      const person = /body|skin|hair|eye|brow|lash|garment|suit|shoe|cloth|shirt|pant/i.test(m.name || '');
+      const person = /body|skin|hair|eye|brow|lash|garment|suit|shoe|cloth|shirt|pant|leather|beanie/i.test(m.name || '');
       if (person) m.userData.rim = true;
       if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) this.look.patchMaterial(m, person ? { rim: true } : {});
       m.userData.adopted = true;
