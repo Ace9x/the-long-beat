@@ -67,7 +67,7 @@ export function detailPatch(m, o) {
           diffuseColor.rgb *= 1.0 - 0.45 * uWet - 0.25 * puddle;` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         ${rough ? 'roughnessFactor *= mix(0.75, 1.15, texture2D(tDetR, dUv).g);' : ''}
-        ${o.wet ? 'roughnessFactor = mix(roughnessFactor, 0.38, uWet * 0.8); roughnessFactor = mix(roughnessFactor, 0.04, puddle);' : ''}`)
+        ${o.wet ? 'roughnessFactor = mix(roughnessFactor, 0.46, uWet * 0.75); roughnessFactor *= mix(0.85, 1.2, detNoise(vDetW.xz * 0.35)); roughnessFactor = mix(roughnessFactor, 0.06, puddle);' : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${nrm ? `{ vec3 dn = texture2D(tDetN, dUv).xyz * 2.0 - 1.0; dn.xy *= uDetNS * wallM * (1.0 - puddle);
           normal = normalize(detTBN(-vViewPosition, normal, dUv) * dn); }` : ''}`);

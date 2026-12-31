@@ -93,7 +93,7 @@ export class Game {
     this.mission = this.mapMode ? new MapDirector(this, this.city) : new Missions(this);
     this.menus = new Menus(this);
     // the player's unmarked car (a brown Fury-style detective sedan) parked at the curb
-    this.headlight = new THREE.SpotLight(0xfff0d0, 0, 60, 0.5, 0.5, 1.2); this.scene.add(this.headlight); this.scene.add(this.headlight.target);
+    this.headlight = new THREE.SpotLight(0xfff0d0, 0, 42, 0.42, 0.45, 2.0); this.scene.add(this.headlight); this.scene.add(this.headlight.target);
     if (this.mapMode) this.spawnOnMap();
     else { this.player.spawn(SPAWN.x, SPAWN.z, Math.PI); this.spawnPlayerCar(); }
     this.applySettings();
@@ -485,7 +485,7 @@ export class Game {
     this.city.update(this.camera.position, this.time, this.sky.night, this.settings.drawDist, this.era);
     // player car headlight
     const hl = this.headlight;
-    if (P.car && this.sky.night > 0.2) { const c = P.car; hl.intensity = 60 * this.sky.night; hl.position.set(c.x + Math.sin(c.h) * 2.6, 0.8, c.z + Math.cos(c.h) * 2.6); hl.target.position.set(c.x + Math.sin(c.h) * 20, 0, c.z + Math.cos(c.h) * 20); }
+    if (P.car && this.sky.night > 0.2) { const c = P.car; hl.intensity = 10 * this.sky.night; hl.position.set(c.x + Math.sin(c.h) * 2.6, 0.8, c.z + Math.cos(c.h) * 2.6); hl.target.position.set(c.x + Math.sin(c.h) * 20, 0, c.z + Math.cos(c.h) * 20); }
     else hl.intensity = 0;
     // audio
     const A = this.audio; A.listener.x = this.camera.position.x; A.listener.z = this.camera.position.z; A.listener.yaw = this.player.camYaw + Math.PI;

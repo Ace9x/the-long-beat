@@ -157,7 +157,14 @@ export function patchCityLight(mat, extra = {}) {
           emissiveColor.rgb = vec3(emissiveColor.r);
           vec3 wc = mix(vec3(1.0, 0.68, 0.34), vec3(0.62, 0.78, 1.0), step(0.82, h2));
           wc = mix(wc, vec3(1.0, 0.92, 0.75), step(0.6, h2) * (1.0 - step(0.82, h2)));
-          totalEmissiveRadiance = emissiveColor.rgb * lit * wc * uNight * (0.3 + 0.8 * h2) * 0.8;
+          vec2 f = fract(vEmissiveMapUv * uGrid);
+          vec3 viewW = normalize(cameraPosition - vSLWorld);
+          float depth = 0.35 + 0.45 * h2;
+          vec2 room = f + viewW.xz * depth * 0.18;
+          float back = step(0.18, room.x) * step(room.x, 0.82) * step(0.16, room.y) * step(room.y, 0.86);
+          float curtain = step(0.7, fract(h * 9.1)) * smoothstep(0.15, 0.45, f.x) * (1.0 - smoothstep(0.55, 0.9, f.x));
+          vec3 interior = wc * (0.35 + 0.65 * back) * (1.0 - curtain * 0.45);
+          totalEmissiveRadiance = emissiveColor.rgb * lit * interior * uNight * (0.45 + 0.7 * h2) * 0.72;
         #endif`);
     }
   };

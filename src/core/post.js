@@ -28,11 +28,14 @@ const GradeShader = {
         c = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
       } else c = texture2D(tDiffuse, uv).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(l), c, uSat + uNight * 0.28);
-      c = (c - 0.5) * (uContrast + uNight * 0.12) + 0.5;
+      c = mix(vec3(l), c, mix(uSat, 0.62, uNight));
+      c = (c - 0.5) * uContrast + 0.5;
       // night split-tone: shadows sink to blue-black, lit areas stay warm
-      float sh = 1.0 - smoothstep(0.02, 0.38, l);
-      c = mix(c, c * vec3(0.62, 0.78, 1.25) + vec3(0.0, 0.004, 0.018), uNight * sh * 0.85);
+      float sh = 1.0 - smoothstep(0.02, 0.55, l);
+      float mid = 1.0 - smoothstep(0.08, 0.5, l);
+      c = mix(c, c * vec3(0.71, 0.84, 1.15), uNight * mid * 0.68);
+      c = mix(c, c * vec3(0.66, 0.82, 1.18) + vec3(0.0, 0.006, 0.022), uNight * sh * 0.75);
+      c.b = max(c.b, min(c.r, c.g) * 0.28 * uNight);
       c = c * uGain + uLift * (1.0 - c);
       float v = smoothstep(0.85, 0.25, length((uv - 0.5) * vec2(1.25, 1.0)));
       c *= mix(1.0 - uVignette, 1.0, v);
@@ -71,12 +74,12 @@ export class Post {
   setAO(on) {
     if (on && !this.ao) {
       const s = this.size;
-      this.ao = new GTAOPass(this.scene, this.camera, s.x, s.y);
-      this.ao.output = GTAOPass.OUTPUT.Default; this.ao.blendIntensity = 0.85;
-      this.ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.5, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
-      this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+      this.ao = new GTAOPass(this.scene, this.camera, Math.max(1, Math.round(s.x / 2)), Math.max(1, Math.round(s.y / 2)));
+      this.ao.output = GTAOPass.OUTPUT.Default; this.ao.blendIntensity = 0.78;
+      this.ao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.4, thickness: 1.5, scale: 1.1, samples: 8, distanceFallOff: 1, screenSpaceRadius: false });
+      this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 });
       this.composer.insertPass(this.ao, 1);
-      if (this.pr) this.ao.setSize(this.size.x * this.pr, this.size.y * this.pr);
+      if (this.pr) this.ao.setSize(Math.max(1, Math.round(this.size.x * this.pr / 2)), Math.max(1, Math.round(this.size.y * this.pr / 2)));
     }
     if (this.ao) this.ao.enabled = !!on;
   }
@@ -89,6 +92,7 @@ export class Post {
     this.composer.setPixelRatio(pr);
     this.composer.setSize(w, h); this.size.set(w, h); this.pr = pr;
     this.bloom.resolution.set(w / 2, h / 2);
+    if (this.ao) this.ao.setSize(Math.max(1, Math.round(w * pr / 2)), Math.max(1, Math.round(h * pr / 2)));
     this.grade.uniforms.uRes.value.set(w, h);
   }
   render(dt, night) {
@@ -97,9 +101,9 @@ export class Post {
     u.uTime.value += dt;
     u.uGrain.value = this.grainOn ? this.baseGrain * (1 + night * 0.6) : 0;
     this.bloom.enabled = this.bloomOn;
-    this.bloom.strength = 0.24 + night * 0.38;
-    this.bloom.threshold = 0.9 - night * 0.06;
-    this.bloom.radius = 0.5 + night * 0.15;
+    this.bloom.strength = 0.12 + night * 0.1;
+    this.bloom.threshold = 1.0;
+    this.bloom.radius = 0.28;
     u.uNight.value = night;
     // speed blur: ramps in only after sustained speed, history dropped on camera cuts (respawn/teleport)
     const mb = this.motionBlur || 0, cp = this.camera.position;

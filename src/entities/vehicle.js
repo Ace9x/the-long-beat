@@ -336,7 +336,7 @@ export class Vehicle {
     this.tailMat.color.setRGB(braking ? 2.2 : 0.35 + night * 0.6, 0.02, 0.02);
     if (this.glows === undefined) { this.glows = []; this.mesh.traverse(o => { if (o.userData.lampGlow) this.glows.push(o); }); }
     for (const gl of this.glows) gl.material.opacity = gl.userData.lampGlow === 'head' ? night * 0.9 * (this.health > 0 && this.driver ? 1 : 0) : (this.driver ? (braking ? 0.95 : night * 0.45) : 0);
-    if (this.pool) { this.pool.material.opacity = night * 0.35 * (this.health > 0 ? 1 : 0); this.pool.visible = night > 0.05; }
+    if (this.pool) { this.pool.material.opacity = night * 0.04 * (this.health > 0 ? 1 : 0); this.pool.visible = night > 0.05; }
     if (this.extras.red) {
       this.sirenT += dt;
       const on = this.siren;

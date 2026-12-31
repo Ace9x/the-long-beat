@@ -97,7 +97,7 @@ export class StylizedLook {
     old?.dispose();
   }
   render(dt) {
-    window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.08;
+    window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.22;
     const q = this.g.settings.quality, wet = WET.value;
     if (q !== 'low' && this.g.settings.reflections !== false) { this.refl ||= new PlanarReflection(this.renderer); this.refl.render(this.g.scene, this.g.camera, wet, q === 'high' ? 1 : 2); }
     else REFL.on.value = 0;

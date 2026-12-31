@@ -159,7 +159,7 @@ export class StylizedMaterials {
     c('neon')?.color.setScalar((0.35 + night * 1.4) * nk);
     c('neonSign')?.color.setScalar((0.35 + night * 1.55) * nk);
     c('lampBulb')?.color.setRGB(1, 0.7, 0.4).multiplyScalar(0.25 + night * 2.2);
-    if (c('lampHalo')) c('lampHalo').opacity = night * 0.35;
+    if (c('lampHalo')) c('lampHalo').opacity = night * 0.12;
     c('subwayGlobe')?.color.setRGB(0.4, 1, 0.55).multiplyScalar(0.4 + night * 1.5);
     c('callBoxLamp')?.color.setRGB(1, 0.8, 0.5).multiplyScalar(0.3 + night * 2);
     this.litFrac.value = 0.22 + night * 0.18;
