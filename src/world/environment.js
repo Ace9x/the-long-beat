@@ -102,7 +102,7 @@ export class Environment {
     if (c === 'coat') { look.top = ['#2b2b30', '#3e3428', '#1f2a3a', '#4a2c22', '#55504a'][Math.floor(r() * 5)]; look.jacket = true; look.bottom = ['#25262c', '#3a3a40', '#2c3445'][Math.floor(r() * 3)]; if (r() < 0.35 && !look.hat) look.hat = 'cap'; }
     else if (c === 'light') { look.top = ['#f2efe6', '#e8c23a', '#d24a3a', '#5aa0d8', '#f0a0b0', '#e6e0c8', '#4ab070'][Math.floor(r() * 7)]; look.jacket = false; look.shirt = null; if (r() < 0.5) look.bottom = ['#3a5a8a', '#c8b898', '#e8e4da'][Math.floor(r() * 3)]; }
     else if (c === 'jacket' && r() < 0.6) { look.top = ['#5a3a22', '#2a2a2e', '#4a5038', '#6a2a22', '#33405a'][Math.floor(r() * 5)]; look.jacket = true; }
-    look.umbrella = (this.cur.rain > 0.35 || this.cur.snow > 0.5) && r() < 0.55;
+    look.umbrella = (this.cur.rain > 0.35 || this.cur.snow > 0.5) && r() < 0.84;
     return look;
   }
 }

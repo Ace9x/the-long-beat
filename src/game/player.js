@@ -105,6 +105,7 @@ export class Player {
     // collisions: buildings, cars, people
     const r = L.resolveCircle(this.pos.x, this.pos.z, 0.35); this.pos.x = r.x; this.pos.z = r.z;
     for (const c of g.nearCars(this.pos.x, this.pos.z, 6)) this.pushOutOfCar(c);
+    for (const c of g.parkedFleet?.near(this.pos.x, this.pos.z, 6) || []) this.pushOutOfCar(c);
     for (const p of g.nearPeds(this.pos.x, this.pos.z, 1.5)) {
       if (p.dead) continue;
       const dx = this.pos.x - p.x, dz = this.pos.z - p.z, d = Math.hypot(dx, dz);

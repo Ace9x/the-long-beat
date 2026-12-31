@@ -303,6 +303,45 @@ export function graffitiTag(g, x, y, w, h) {
   for (let i = 0; i < 6; i++) g.fillRect(rr(-w * 0.4, w * 0.4), fs * 0.3, 2, rr(4, h * 0.4));
   g.restore();
 }
+function trimSheet() {
+  // 4x2 architectural trim: limestone courses, painted wood, iron, dirt band, brick header, sill, cornice, soot.
+  const S = 256, [c, g] = canvas(S * 4, S * 2);
+  const cell = (i, paint) => {
+    const x = (i % 4) * S, y = Math.floor(i / 4) * S;
+    g.save(); g.beginPath(); g.rect(x, y, S, S); g.clip();
+    paint(x, y);
+    g.restore();
+  };
+  cell(0, (x, y) => { g.fillStyle = '#8a7d6c'; g.fillRect(x, y, S, S); for (let r = 0; r < 8; r++) { g.fillStyle = r % 2 ? '#7a6e5e' : '#948676'; g.fillRect(x, y + r * 32, S, 30); g.fillStyle = 'rgba(40,32,24,0.35)'; g.fillRect(x, y + r * 32 + 30, S, 2); } });
+  cell(1, (x, y) => { g.fillStyle = '#3a342c'; g.fillRect(x, y, S, S); for (let k = 0; k < 18; k++) { g.fillStyle = `rgba(90,70,48,${0.08 + (k % 3) * 0.04})`; g.fillRect(x, y + k * 14, S, 8); } });
+  cell(2, (x, y) => { g.fillStyle = '#2a2824'; g.fillRect(x, y, S, S); speckle(g, S, S, 400, ['#111', '#555', '#3a2a20'], 1, 3, 0.08, 0.3); });
+  cell(3, (x, y) => { const gr = g.createLinearGradient(0, y, 0, y + S); gr.addColorStop(0, '#4a4036'); gr.addColorStop(1, '#1c1814'); g.fillStyle = gr; g.fillRect(x, y, S, S); });
+  cell(4, (x, y) => { g.fillStyle = '#6a4034'; g.fillRect(x, y, S, S); for (let r = 0; r < 10; r++) for (let k = 0; k < 8; k++) { g.fillStyle = (r + k) % 2 ? '#7a4a3a' : '#5a342c'; g.fillRect(x + k * 32 + (r % 2) * 16, y + r * 26, 30, 24); } });
+  cell(5, (x, y) => { g.fillStyle = '#9a8c78'; g.fillRect(x, y, S, S); g.fillStyle = '#6a5c4c'; g.fillRect(x, y + 180, S, 40); g.fillStyle = '#b0a28c'; g.fillRect(x, y + 40, S, 18); });
+  cell(6, (x, y) => { g.fillStyle = '#7a6c5c'; g.fillRect(x, y, S, S); for (let k = 0; k < 12; k++) { g.fillStyle = '#5a4e42'; g.fillRect(x + 8 + k * 20, y + 40, 10, 160); } g.fillStyle = '#8a7c6c'; g.fillRect(x, y + 20, S, 24); g.fillRect(x, y + 200, S, 28); });
+  cell(7, (x, y) => { g.fillStyle = '#3a322c'; g.fillRect(x, y, S, S); grime(g, S, S, 0.7); });
+  return tex(c, true, false);
+}
+
+function facadeDecals() {
+  // 2x2: street grime, water stain, paper poster, spray tag. Alpha so masonry shows through.
+  const S = 256, [c, g] = canvas(S * 2, S * 2);
+  g.clearRect(0, 0, S * 2, S * 2);
+  const blob = (x, y, col, a) => { g.fillStyle = col; g.globalAlpha = a; g.beginPath(); g.ellipse(x, y, rr(18, 70), rr(12, 50), rr(0, 3), 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; };
+  for (let i = 0; i < 18; i++) blob(rr(20, 230), rr(40, 240), '#1a1410', rr(0.12, 0.4));
+  const stain = g.createLinearGradient(S + 40, 10, S + 80, S - 10); stain.addColorStop(0, 'rgba(30,24,18,0)'); stain.addColorStop(1, 'rgba(28,22,16,0.72)');
+  g.fillStyle = stain; g.fillRect(S + 70, 8, 70, S - 16);
+  for (let i = 0; i < 8; i++) blob(S + rr(40, 210), rr(80, 240), '#2a2218', rr(0.1, 0.28));
+  g.fillStyle = '#d8c8a0'; g.fillRect(18, S + 28, 150, 190);
+  g.fillStyle = '#2a2420'; g.font = '700 28px Oswald, sans-serif'; g.fillText('SHOW', 40, S + 90); g.fillText('TONITE', 36, S + 128);
+  g.fillStyle = '#8a2020'; g.fillRect(28, S + 150, 130, 8);
+  g.fillStyle = 'rgba(20,16,12,0.35)'; g.fillRect(18, S + 28, 150, 190);
+  graffitiTag(g, S + 16, S + 40, 220, 160);
+  const t = tex(c, true, false);
+  t.premultiplyAlpha = false;
+  return t;
+}
+
 function graffitiAtlas() {
   const W = 1024, H = 512;
   const [c, g] = canvas(W, H);
@@ -598,6 +637,8 @@ export function buildTextures(seed = 1985) {
   T.facades.prewar2 = facade('prewar');
   T.store = storefronts();
   T.graffiti = graffitiAtlas();
+  T.trimSheet = trimSheet();
+  T.facadeDecals = facadeDecals();
   T.asphalt = asphalt();
   T.sidewalk = sidewalk();
   T.grass = grass();

@@ -23,6 +23,30 @@ import { patchWindowGlass } from './windows.js';
 import { groundLightPatch } from './bakedcorner.js';
 const FACADE_PHOTO = { tenement: 'brick_weathered', tenement2: 'brick_soot', brownstone: 'brownstone', prewar: 'brick_tan', prewar2: 'brick_paint', deco: 'limestone', warehouse: 'brick_dark', loft: 'limestone' };
 
+// Per-building colour and roughness, plus street-level dirt. Does not touch the road shader.
+function patchFacadeVary(m) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.(sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFacadeW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 fw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n fw = instanceMatrix * fw;\n#endif\n vFacadeW = (modelMatrix * fw).xyz; }');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vFacadeW;
+        float facadeHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float bld = facadeHash(floor(vFacadeW.xz / 7.0));
+        diffuseColor.rgb *= mix(0.82, 1.12, bld);
+        float streetDirt = (1.0 - smoothstep(0.2, 3.4, vFacadeW.y)) * 0.28;
+        diffuseColor.rgb *= 1.0 - streetDirt;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor *= mix(0.78, 1.14, facadeHash(floor(vFacadeW.xz / 7.0) + 3.1));`);
+  };
+  const pk = m.customProgramCacheKey && m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+  m.customProgramCacheKey = () => 'facade-vary' + (pk ? pk() : '');
+}
+
 const P_VS = `
 attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
 varying float vAlpha; varying vec3 vColor; varying float vFog;
@@ -39,7 +63,7 @@ const P_FS = `
 uniform sampler2D uMap; varying float vAlpha; varying vec3 vColor; varying float vFog;
 void main(){ vec4 t = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(vColor * t.rgb, t.a * vAlpha * (1.0 - vFog)); }`;
 
-const PER_INSTANCE = new Set(['carLampGlow', 'carPaint', 'carTaillight', 'policeStripe', 'lightbarRed', 'lightbarBlue', 'headlightPool', 'fxParticles', 'markerBeam', 'markerRing']);
+const PER_INSTANCE = new Set(['carLampGlow', 'carPaint', 'carTaillight', 'policeStripe', 'lightbarRed', 'lightbarBlue', 'headlightPool', 'fxParticles', 'markerBeam', 'markerRing', 'crowdVat']);
 
 export class StylizedMaterials {
   constructor(look) { this.look = look; this.T = null; this.cache = new Map(); this.litFrac = { value: 0.45 }; this.officeFrac = { value: 0.6 }; }
@@ -94,6 +118,7 @@ export class StylizedMaterials {
         const m = S({ map: f.map, emissiveMap: f.emis, emissive: 0x000000, vertexColors: true, roughness: 0.92, metalness: 0 });
         if (o.style === 'modern') { m.roughness = 0.35; m.metalness = 0.3; }
         if (FACADE_PHOTO[o.style]) detailPatch(m, { key: FACADE_PHOTO[o.style], mode: 'facade', rep: [f.mw, f.mh], normalScale: 0.95, strength: 0.72 });
+        patchFacadeVary(m);
         return lit(m, { graze: true });
       }
       case 'store': return lit(S({ map: T.store.map, emissiveMap: T.store.emis, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.7 }), { graze: true });
@@ -112,7 +137,8 @@ export class StylizedMaterials {
       }
       case 'acUnit': return lit(S({ vertexColors: true, roughness: 0.48, metalness: 0.35 }));
       case 'ironKit': return lit(S({ vertexColors: true, roughness: 0.55, metalness: 0.45 }));
-      case 'stoneTrim': return lit(PHOTO.ready ? detailPatch(S({ vertexColors: true, roughness: 0.88 }), { key: PHOTO.tex.brownstone ? 'brownstone' : 'ashlar', mode: 'world', strength: 0.45, normalScale: 0.8 }) : S({ vertexColors: true, roughness: 0.88 }));
+      case 'stoneTrim': return lit(PHOTO.ready ? detailPatch(S({ map: T.trimSheet, vertexColors: true, roughness: 0.88 }), { key: PHOTO.tex.brownstone ? 'brownstone' : 'ashlar', mode: 'world', strength: 0.45, normalScale: 0.8 }) : S({ map: T.trimSheet, vertexColors: true, roughness: 0.88 }));
+      case 'facadeDecal': return lit(S({ map: T.facadeDecals, transparent: true, alphaTest: 0.08, depthWrite: false, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
       case 'sidewalk': return lit(PHOTO.ready ? groundLightPatch(useEnv(reflectPatch(detailPatch(S({ color: 0xd5d3ce, vertexColors: true, roughness: 0.78 }), { key: 'pavement', mode: 'world', wet: true, normalScale: 0.7, strength: 0.7 }), 0.22), 0.3)) : S({ map: T.sidewalk, vertexColors: true, roughness: 0.95 }));
       case 'grass': return lit(S({ map: T.grass, vertexColors: true, roughness: 1 }), { foliage: 'grass' });
       case 'road': return lit(PHOTO.ready ? groundLightPatch(useEnv(reflectPatch(detailPatch(S({ color: 0xc8c4be, roughness: 0.68, metalness: 0 }), { key: 'asphalt', mode: 'world', wet: true, road: true, normalScale: 0.85, strength: 0.78 }), 1.7), 0.3)) : S({ map: T.asphalt, roughness: 0.88, metalness: 0 }));
@@ -163,6 +189,31 @@ export class StylizedMaterials {
       case 'tracer': return new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
       case 'markerBeam': return B({ color: 0xffc040, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
       case 'markerRing': return B({ color: 0xffc040, transparent: true, opacity: 0.8, toneMapped: false, side: THREE.DoubleSide });
+      case 'parkedImpostor': return B({ color: 0xffffff, side: THREE.DoubleSide });
+      case 'crowdImpostor': return B({ color: 0xffffff, side: THREE.DoubleSide });
+      case 'crowdVat': return new THREE.ShaderMaterial({
+        uniforms: { tVat: { value: o.vat || null }, uTime: { value: 0 }, uVerts: { value: o.verts || 1 } },
+        vertexShader: `
+          attribute float aPhase; attribute vec3 aTint;
+          uniform sampler2D tVat; uniform float uTime; uniform float uVerts;
+          varying vec3 vTint; varying vec3 vN;
+          void main(){
+            float frame = fract(uTime * 1.15 + aPhase) * 8.0;
+            float v = (float(gl_VertexID) + 0.5) / uVerts;
+            float f = (floor(frame) + 0.5) / 8.0;
+            vec3 off = texture2D(tVat, vec2(v, f)).xyz;
+            vec3 p = position + off;
+            vTint = aTint; vN = normalMatrix * normal;
+            vec4 mv = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          varying vec3 vTint; varying vec3 vN;
+          void main(){
+            float nd = clamp(dot(normalize(vN), vec3(0.2, 0.8, 0.3)), 0.15, 1.0);
+            gl_FragColor = vec4(vTint * nd, 1.0);
+          }`,
+      });
       default: throw new Error('unknown material slot ' + slot);
     }
   }
@@ -171,8 +222,8 @@ export class StylizedMaterials {
     const c = (k) => this.cache.get(k);
     const nk = this.neonK ?? 1, sk = this.storeK ?? 1;
     if (c('store')) { c('store').emissive.setRGB(0.92, 0.96, 1.0); c('store').emissiveIntensity = (0.04 + night * 1.05) * sk; }
-    if (c('shopSign')) { c('shopSign').emissive.setRGB(0.85, 0.95, 1.0); c('shopSign').emissiveIntensity = night * 1.05 * sk; }
-    if (c('interior')) c('interior').emissiveIntensity = (0.30 + night * 1.15) * sk;
+    if (c('shopSign')) { c('shopSign').emissive.setRGB(0.9, 0.96, 1.0); c('shopSign').emissiveIntensity = night * 1.22 * sk; }
+    if (c('interior')) c('interior').emissiveIntensity = (0.34 + night * 1.18) * sk;
     c('winNeon')?.color.setRGB(0.55, 0.95, 1.0).multiplyScalar((0.6 + night * 2.4) * nk);
     if (c('billboard')) c('billboard').emissiveIntensity = night * 0.85;
     c('neon')?.color.setScalar((0.45 + night * 2.1) * nk);

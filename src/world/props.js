@@ -127,9 +127,9 @@ export function tree(scale = 1) {
   const ico = new THREE.IcosahedronGeometry(1.6, 1);
   return merge([
     colored(C(0.12, 0.2, 3.2, 6), '#4b3b2a', 0, 1.6, 0),
-    colored(ico, '#3f5f2c', 0, 4.2, 0, 0, 0, 0, 1.2, 1, 1.2),
-    colored(ico, '#4c6d33', 0.8, 5.0, 0.3, 1, 0, 0, 0.9, 0.8, 0.9),
-    colored(ico, '#35522a', -0.7, 4.8, -0.4, 0, 1, 0, 0.9, 0.9, 0.9),
+    colored(ico, '#4e7336', 0, 4.2, 0, 0, 0, 0, 1.2, 1, 1.2),
+    colored(ico, '#5c8240', 0.8, 5.0, 0.3, 1, 0, 0, 0.9, 0.8, 0.9),
+    colored(ico, '#456830', -0.7, 4.8, -0.4, 0, 1, 0, 0.9, 0.9, 0.9),
     colored(B(1.2, 0.04, 1.2), '#2b2622', 0, 0.02, 0),
   ]);
 }

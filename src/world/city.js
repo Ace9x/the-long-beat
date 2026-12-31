@@ -266,10 +266,11 @@ export class City {
     } else tiers.push([x0, x1, z0, z1, y0, H]);
     for (const [a0, a1, c0, c1, ya, yb] of tiers) {
       const vs = (y) => (y - y0) / f.mh + vb, us = (t) => t / f.mw + ub;
-      fg.wall(a0, c1, a1, c1, ya, yb, us(a0), us(a1), vs(ya), vs(yb), col);
-      fg.wall(a1, c1, a1, c0, ya, yb, us(c1), us(c0), vs(ya), vs(yb), col);
-      fg.wall(a1, c0, a0, c0, ya, yb, us(a1), us(a0), vs(ya), vs(yb), col);
-      fg.wall(a0, c0, a0, c1, ya, yb, us(c0), us(c1), vs(ya), vs(yb), col);
+      // Street faces are pierced by dressFacade so the sash can sit inside the masonry.
+      if (!lot.s) fg.wall(a0, c1, a1, c1, ya, yb, us(a0), us(a1), vs(ya), vs(yb), col);
+      if (!lot.e) fg.wall(a1, c1, a1, c0, ya, yb, us(c1), us(c0), vs(ya), vs(yb), col);
+      if (!lot.n) fg.wall(a1, c0, a0, c0, ya, yb, us(a1), us(a0), vs(ya), vs(yb), col);
+      if (!lot.w) fg.wall(a0, c0, a0, c1, ya, yb, us(c0), us(c1), vs(ya), vs(yb), col);
       // roof + parapet
       gb('roof').top(a0, a1, c0, c1, yb, [1, 1, 1], 6, 6);
       const pc = style === 'modern' ? [0.25, 0.27, 0.3] : style === 'deco' ? [0.6, 0.58, 0.54] : [0.32, 0.27, 0.24];
@@ -333,7 +334,7 @@ export class City {
       }
     }
     const streetFlags = inner.map(fc => faces.some(e => e[0] === fc[0] && e[1] === fc[1] && e[2] === fc[2] && e[3] === fc[3]));
-    inner.forEach((fc, i) => dressFacade(this._kit, fc, style, H, store, R, { street: streetFlags[i], seed: x0 * 13 + z0 * 7 + i, fireP: 1, brownFire: R() < 0.34 }));
+    inner.forEach((fc, i) => dressFacade(this._kit, fc, style, H, store, R, { street: streetFlags[i], seed: x0 * 13 + z0 * 7 + i, fireP: 1, brownFire: R() < 0.34, shell: streetFlags[i] ? { gb: fg, col, mw: f.mw, mh: f.mh, ub, vb } : null }));
     // rooftop billboard in the Deuce / midtown low rises
     if ((d === 'deuce' || (d === 'midtown' && H < 60)) && R() < 0.35 && lot.x1 - lot.x0 > 9) {
       const front = lot.n ? z0 : z1, nz = lot.n ? -1 : 1;
@@ -436,10 +437,10 @@ export class City {
       const x = r.x0 + 6 + R() * (r.x1 - r.x0 - 12), north = R() < 0.5;
       addInst('bags', x, y, north ? r.z0 + 0.9 : r.z1 - 0.9, R() * 6, 0.8 + R() * 0.5);
     }
-    if (d === 'eastside' || d === 'prewar' || d === 'kitchen') {
-      for (let x = r.x0 + 9; x < r.x1 - 6; x += 9 + R() * 6) {
-        if (R() < 0.55) addInst('tree', x, y, r.z0 + 1.0, R() * 6, 0.7 + R() * 0.3, false);
-        if (R() < 0.55) addInst('tree', x + 3, y, r.z1 - 1.0, R() * 6, 0.7 + R() * 0.3, false);
+    if (d !== 'park') {
+      for (let x = r.x0 + 7; x < r.x1 - 5; x += 7.5 + R() * 2.5) {
+        if (R() < 0.78) addInst('tree', x, y, r.z0 + 1.0, R() * 6, 0.7 + R() * 0.3, false);
+        if (R() < 0.78) addInst('tree', x + 2.4, y, r.z1 - 1.0, R() * 6, 0.7 + R() * 0.3, false);
       }
     }
     // subway entrance on avenue sidewalks
