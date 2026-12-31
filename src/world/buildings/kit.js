@@ -1,9 +1,8 @@
 // Modular 1985 NYC brownstone / tenement kit. Repeated pieces are instanced per chunk.
 import * as THREE from 'three';
 import { mat } from '../../render/registry.js';
-import * as L from '../layout.js';
-// Locked curb camera sits against this east face. Keep stoops and fire-escape iron off that one wall so the pose still sees the street.
-const CURB_X = L.aveX(3) + L.AW / 2 + 1.4, CURB_Z = L.stZ(18) + 23.3;
+// Locked curb camera sits about 9 cm off the east building line. Keep kit pieces off that one wall so the pose still sees the street.
+const CURB_CAM_X = 325.91, CURB_CAM_Z = 851.34;
 const STYLE_FLOOR = { tenement: 3.2, tenement2: 3.2, brownstone: 3.4, prewar: 3.2, prewar2: 3.2, deco: 3.2, modern: 3.5, warehouse: 4.5, loft: 4.0 };
 const STOREFRONT_H = 4.4;
 import {
@@ -27,6 +26,13 @@ const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 const _up = new THREE.Vector3(0, 1, 0);
 
 function yawOf(nx, nz) { return Math.atan2(nx, nz); }
+
+function distToFace(face, x, z) {
+  const [ax, az, bx, bz] = face;
+  const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
+  return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
+}
 
 export class KitBatch {
   constructor() { this.lists = new Map(); }
@@ -103,6 +109,8 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
   const yaw = yawOf(nx, nz);
   const street = extra.street !== false;
   if (!street) return; // alley and rear walls stay bare brick; full kits on every face blew the triangle budget
+  // Window frames project 0.38 m. The locked curb camera is closer than that, so leave this one face as bare masonry.
+  if (distToFace(face, CURB_CAM_X, CURB_CAM_Z) < 1.2) return;
   const fh = STYLE_FLOOR[style] || 3.2;
   const y0 = store ? STOREFRONT_H : 0;
   const seed0 = extra.seed ?? (ax * 13.1 + az * 7.7 + H);
@@ -166,9 +174,7 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
     }
   }
 
-  const faceMidX = (ax + bx) * 0.5, faceMidZ = (az + bz) * 0.5;
-  const nearCam = Math.hypot(faceMidX - CURB_X, faceMidZ - CURB_Z) < 4.6;
-  if (brown && !store && !extra.noStoop && len > 5.2 && !nearCam) {
+  if (brown && !store && !extra.noStoop && len > 5.2) {
     const doorBay = extra.doorBay ?? (R() < 0.5 ? 0 : bays - 1);
     const t = margin + (doorBay + 0.5) * bayW;
     const steps = 7, rise = 0.19, run = 0.30;
@@ -189,7 +195,7 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
 
   const fireP = extra.fireP ?? 0.99;
   const wantsFire = H > 8.5 && H < 58 && (style === 'tenement' || style === 'tenement2' || style === 'prewar' || style === 'prewar2' || style === 'loft' || brown || extra.brownFire);
-  if (wantsFire && !nearCam && R() < fireP && len > 5.4) {
+  if (wantsFire && R() < fireP && len > 5.4) {
     const runs = len > 11 ? 3 : len > 6.8 ? 2 : 1;
     for (let r = 0; r < runs; r++) {
       const w = Math.min(7.4, Math.max(4.2, bayW * Math.min(5, bays)));

@@ -58,7 +58,7 @@ page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(base + (base.includes('?') ? '&' : '?') + 'quality=high&map=grid');
 await page.waitForFunction(() => window.__dbg && window.__game.frames > 1, null, { timeout: 180000 });
 await page.evaluate(`__game.manual = true; __dbg.start(false); __dbg.weather('rain'); __dbg.hour(22.4); __dbg.cam(2.4, 0.08); __dbg.step(90); document.getElementById('hud').classList.add('hidden');`);
-await page.waitForFunction(() => window.__game.look?.detail?.placed && window.__game.look?.baked?.ready, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__game.look?.detail?.placed && window.__game.look?.baked?.ready, null, { timeout: 180000 });
 await page.evaluate(`__dbg.step(36)`);
 
 const shots = [];

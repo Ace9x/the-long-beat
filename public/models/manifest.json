@@ -102,7 +102,7 @@
      "head": "Bip01 Head",
      "hand": "Bip01 R Hand"
     },
-    "yaw": 0,
+    "yaw": 3.1416,
     "female": true,
     "lod": "models/cast/ped_rocket_f_burgundy_lod1.glb"
    },
@@ -124,7 +124,7 @@
      "head": "Bip01 Head",
      "hand": "Bip01 R Hand"
     },
-    "yaw": 0,
+    "yaw": 3.1416,
     "female": true,
     "lod": "models/cast/ped_rocket_f_leather_lod1.glb"
    },
@@ -146,7 +146,7 @@
      "head": "Bip01 Head",
      "hand": "Bip01 R Hand"
     },
-    "yaw": 0,
+    "yaw": 3.1416,
     "lod": "models/cast/ped_rocket_m_denim_lod1.glb"
    },
    {
@@ -535,7 +535,7 @@
      "head": "Bip01 Head",
      "hand": "Bip01 R Hand"
     },
-    "yaw": 0,
+    "yaw": 3.1416,
     "lod": "models/cast/det_rocket_m_lod1.glb",
     "eraNot": 1975
    },
@@ -582,7 +582,7 @@
      "head": "Bip01 Head",
      "hand": "Bip01 R Hand"
     },
-    "yaw": 0,
+    "yaw": 3.1416,
     "female": true,
     "lod": "models/cast/ped_rocket_f_burgundy_lod1.glb"
    },
@@ -604,7 +604,7 @@
      "head": "Bip01 Head",
      "hand": "Bip01 R Hand"
     },
-    "yaw": 0,
+    "yaw": 3.1416,
     "female": true,
     "lod": "models/cast/ped_rocket_f_leather_lod1.glb"
    },
@@ -626,7 +626,7 @@
      "head": "Bip01 Head",
      "hand": "Bip01 R Hand"
     },
-    "yaw": 0,
+    "yaw": 3.1416,
     "lod": "models/cast/ped_rocket_m_denim_lod1.glb"
    },
    {
@@ -989,7 +989,7 @@
      "head": "Bip01 Head",
      "hand": "Bip01 R Hand"
     },
-    "yaw": 0,
+    "yaw": 3.1416,
     "lod": "models/cast/det_rocket_m_lod1.glb",
     "eraNot": 1975
    }
