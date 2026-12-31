@@ -1,0 +1,81 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:4201/?quality=high&map=grid",
+  "state": {
+    "t": 18.47,
+    "hour": 22.71,
+    "x": 289.4,
+    "z": 837.6,
+    "car": null,
+    "heat": 0,
+    "units": 2,
+    "cops": 2,
+    "peds": 74,
+    "cars": 48,
+    "crimes": 0,
+    "mission": "drive",
+    "calls": 1,
+    "tris": 1
+  },
+  "shots": [
+    "screenshots/playtest/onfoot.png",
+    "screenshots/playtest/curb.png",
+    "screenshots/playtest/drive.png",
+    "screenshots/playtest/walk_01.png",
+    "screenshots/playtest/walk_02.png",
+    "screenshots/playtest/walk_03.png",
+    "screenshots/playtest/walk_04.png",
+    "screenshots/playtest/walk_05.png",
+    "screenshots/playtest/walk_06.png",
+    "screenshots/playtest/walk_07.png",
+    "screenshots/playtest/walk_08.png",
+    "screenshots/playtest/walk_09.png",
+    "screenshots/playtest/walk_10.png"
+  ],
+  "walk": [
+    "walk_01.png",
+    "walk_02.png",
+    "walk_03.png",
+    "walk_04.png",
+    "walk_05.png",
+    "walk_06.png",
+    "walk_07.png",
+    "walk_08.png",
+    "walk_09.png",
+    "walk_10.png"
+  ],
+  "stats": [
+    {
+      "file": "screenshots/playtest/onfoot.png",
+      "pct_luma_gt_230": 0.43,
+      "largest_glare_pct": 0.27,
+      "warmth_R_minus_B": 32.3,
+      "saturation": 0.641,
+      "pct_near_black": 31.2,
+      "median_luma": 33.0,
+      "warm_pct": 63.9
+    },
+    {
+      "file": "screenshots/playtest/curb.png",
+      "pct_luma_gt_230": 0.25,
+      "largest_glare_pct": 0.12,
+      "warmth_R_minus_B": 43.3,
+      "saturation": 0.634,
+      "pct_near_black": 23.4,
+      "median_luma": 42.6,
+      "warm_pct": 75.5
+    },
+    {
+      "file": "screenshots/playtest/drive.png",
+      "pct_luma_gt_230": 0.37,
+      "largest_glare_pct": 0.17,
+      "warmth_R_minus_B": 26.2,
+      "saturation": 0.598,
+      "pct_near_black": 31.3,
+      "median_luma": 33.5,
+      "warm_pct": 55.9
+    }
+  ],
+  "failures": [],
+  "errors": []
+}

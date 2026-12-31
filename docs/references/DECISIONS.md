@@ -23,3 +23,4 @@ Later passes start from this list. Change a line only by adding a new dated entr
 - Sodium stays warm, and it pools on the road and lower walls. Upper walls fall off toward the dark, as in `board_13` and `board_01`.
 - Steam near a lamp takes the sodium colour, as in `board_02` and `board_04`.
 - A near storefront seen along the wall fades toward the dark surround so atlas colour does not stretch into a rainbow band.
+- The artifact check fails a tall chromatic streak, or edge fringe above 3.5%. A rainy walk margin can show sodium, sky and wet-road colour in several hues. That hue count is recorded and does not fail the frame unless a streak or the fringe gate is also present.

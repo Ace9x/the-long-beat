@@ -3,6 +3,10 @@
 
 A warm brick wall is allowed to be orange. The streak is a thin vertical band
 where the red and blue edges no longer land on the same pixels.
+Edge fringe above 3.5% fails, matching docs/references/GATES.md.
+Hue variety on a rainy margin is recorded. Sodium, night sky and wet-road
+reflections can occupy several hues without a chromatic streak, so that
+count alone does not fail the frame.
 """
 import json
 import subprocess
@@ -86,7 +90,7 @@ def inspect(path):
         sat_frac = sat_n / max(1, n)
         if sat_frac > 0.35 and occupied >= 4:
             rainbow.append({'side': name, 'sat_frac': round(sat_frac, 3), 'hue_bins': occupied})
-    fail = bool(streaks) or bool(rainbow) or edge_pct > 6.5
+    fail = bool(streaks) or edge_pct > 3.5
     return {
         'file': path,
         'edge_ca_pct': round(edge_pct, 2),

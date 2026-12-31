@@ -77,12 +77,16 @@ await page.evaluate(`__dbg.enterNearest(); __dbg.key('KeyW'); __dbg.step(80)`);
 await shot('drive.png');
 
 // Return to the on-foot camera and walk for 10 seconds at 30 Hz.
-await page.evaluate(`__dbg.key('KeyW', false); __game.player.car && __dbg.enterNearest();`);
+// The drive pose leaves the car above the exit speed, so force the exit before walking.
+await page.evaluate(`__dbg.key('KeyW', false); __dbg.step(24);`);
 await page.evaluate(`
-  if (__game.player.car) { __dbg.press('KeyF'); __dbg.step(8); }
+  if (__game.player.car) __game.player.toggleCar(true);
   __dbg.cam(2.4, 0.08);
+  __dbg.step(8);
   __dbg.key('KeyW');
 `);
+const walking = await page.evaluate(() => !__game.player.car);
+if (!walking) throw new Error('walk started while the player was still in the car');
 const walk = [];
 for (let s = 1; s <= 10; s++) {
   await page.evaluate(`__dbg.step(30)`);
