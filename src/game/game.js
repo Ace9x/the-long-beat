@@ -66,7 +66,7 @@ export class Game {
     this.T = buildTextures(); this.look.materials.setTextures(this.T);
     // optional glTF cars/people (public/models/manifest.json, or ?models=<name> for manifest.<name>.json); procedural fallback
     const mq = new URLSearchParams(location.search).get('models');
-    this.models = await new ModelLibrary().load(`models/manifest${mq ? '.' + mq.replace(/[^\w-]/g, '') : ''}.json`, document.baseURI, { hi: this.settings.quality !== 'low' && !/[?&]lowpeople/.test(location.search) });
+    this.models = await new ModelLibrary().load(`models/manifest${mq ? '.' + mq.replace(/[^\w-]/g, '') : ''}.json`, document.baseURI, { hi: this.settings.quality !== 'low' && !/[?&]lowpeople/.test(location.search), renderer: r });
     setModels(this.models); this.models.era = this.era;
     setCarGlowTexture(this.T.glow);
     // World: the real East New York street map (OpenStreetMap) by default; ?map=grid = the original Midtown grid
