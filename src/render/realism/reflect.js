@@ -64,16 +64,16 @@ export function applyPlanar(mat, reflection) {
         {
           vec2 ruv = vReflUv.xy / max(vReflUv.w, 0.0001);
           ruv = clamp(ruv + normal.xy * 0.015, 0.001, 0.999);
-          float blur = 0.003 + roughnessFactor * 0.012;
-          vec3 rc = texture2D(tRefl, ruv).rgb * 0.4;
-          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, blur * 2.2), 0.001, 0.999)).rgb * 0.2;
-          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, blur * 2.2), 0.001, 0.999)).rgb * 0.2;
-          rc += texture2D(tRefl, clamp(ruv + vec2(blur, 0.0), 0.001, 0.999)).rgb * 0.1;
-          rc += texture2D(tRefl, clamp(ruv - vec2(blur, 0.0), 0.001, 0.999)).rgb * 0.1;
+          float blur = 0.002 + roughnessFactor * 0.01;
+          vec3 rc = texture2D(tRefl, ruv).rgb * 0.34;
+          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, blur * 4.5), 0.001, 0.999)).rgb * 0.22;
+          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, blur * 4.5), 0.001, 0.999)).rgb * 0.22;
+          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, blur * 9.0), 0.001, 0.999)).rgb * 0.11;
+          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, blur * 9.0), 0.001, 0.999)).rgb * 0.11;
           float puddleOnly = puddleMask(vRoadWorld.xz);
           float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-          float fres = 0.05 + 0.75 * pow(1.0 - ndv, 3.0);
-          outgoingLight += rc * fres * puddleOnly * 0.55;
+          float fres = 0.08 + 0.92 * pow(1.0 - ndv, 2.4);
+          outgoingLight += rc * fres * puddleOnly * 0.95;
         }
         #include <opaque_fragment>`);
   };

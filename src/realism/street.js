@@ -10,6 +10,7 @@ import {
   currentFacadeMaterial, currentWindowMaterial, currentPropMaterial, volumeConeMaterial,
   markMaterial, sssPatch, upgradeCarPaint, rainSplashMaterial,
   interiorWindowMaterial, headlightMaterial,
+  awningMaterial, gateMaterial, shopSignMaterial, shopInteriorMaterial,
 } from '../render/realism/materials.js';
 import cameras from '../../cameras.json';
 import { applyPlanar } from '../render/realism/reflect.js';
@@ -87,15 +88,15 @@ async function loadGltf(loader, url) {
     for (const m of mats) {
       if (!m) continue;
       if (/^brick$/i.test(m.name || '')) {
-        m.color = new THREE.Color(0x0c2238);
+        m.color = new THREE.Color(0xffffff);
         if (m.normalScale) m.normalScale.set(1.15, 1.15);
-        m.envMapIntensity = 0.28;
+        m.envMapIntensity = 0.22;
         m.roughness = Math.max(m.roughness ?? 0.8, 0.78);
         m.aoMap = loadAo();
         m.aoMapIntensity = 0.8;
       }
-      if (/^stone$/i.test(m.name || '')) m.color = new THREE.Color(0x4e5862);
-      if (/^trim$/i.test(m.name || '') || /^frame$/i.test(m.name || '')) m.color = new THREE.Color(0x3a4048);
+      if (/^stone$/i.test(m.name || '')) m.color = new THREE.Color(0xc8b8a4);
+      if (/^trim$/i.test(m.name || '') || /^frame$/i.test(m.name || '')) m.color = new THREE.Color(0x6a5344);
       if (/^sign/i.test(m.name || '')) {
         m.emissive = m.emissive && m.emissive.getHex() ? m.emissive : new THREE.Color(0xff6030);
         m.emissiveIntensity = 2.4;
@@ -149,18 +150,110 @@ function hideBuriedWindows(bld, spots) {
   });
 }
 
+const SHOP_SIGNS = [
+  ['RECORDS', '#3a120c', '#ffd2a0'],
+  ['DELI', '#102018', '#d8f0c8'],
+  ['LAUNDRY', '#1a1428', '#f0d8ff'],
+  ['BODEGA', '#2a1808', '#ffe0a8'],
+  ['PHARMACY', '#102028', '#c8ecff'],
+];
+
+const shopSpots = [];
+
+function dressStorefront(bld, seed, side = -1) {
+  const body = bld.getObjectByName('body');
+  if (!body) return;
+  bld.updateMatrixWorld(true);
+  body.updateWorldMatrix(true, false);
+  body.geometry.computeBoundingBox();
+  const toBuilding = new THREE.Matrix4().copy(bld.matrixWorld).invert().multiply(body.matrixWorld);
+  const localBox = body.geometry.boundingBox.clone().applyMatrix4(toBuilding);
+  const width = localBox.max.x - localBox.min.x;
+  const facadeZ = Math.max(localBox.max.z, localBox.min.z);
+  bld.traverse(o => {
+    if (!o.isMesh) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (mat?.name === 'sign' || /^sign/i.test(o.name) || mat?.name === 'storeglass' || /^shopg/i.test(o.name) || /^shopin/i.test(o.name)) o.visible = false;
+  });
+  const [label, bg, fg] = SHOP_SIGNS[seed % SHOP_SIGNS.length];
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.72, 0.85), shopSignMaterial(label, bg, fg));
+  sign.position.set(0, 3.55, facadeZ + 0.22);
+  sign.material.side = THREE.DoubleSide;
+  bld.add(sign);
+  const awningColor = seed % 2 ? 0x6a2420 : 0x1e3a32;
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(width * 0.7, 0.08, 1.15), awningMaterial(awningColor));
+  awning.position.set(0, 3.15, facadeZ + 0.55);
+  awning.rotation.x = -0.18;
+  bld.add(awning);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(width * 0.7, 0.03, 1.16), awningMaterial(0xd8c8a4));
+  stripe.position.set(0, 3.18, facadeZ + 0.56);
+  stripe.rotation.x = -0.18;
+  bld.add(stripe);
+  const shopW = width * 0.28;
+  for (const sx of [-width * 0.24, width * 0.24]) {
+    if (seed % 3 === 0 && sx < 0) {
+      const gate = new THREE.Mesh(new THREE.PlaneGeometry(shopW, 2.35), gateMaterial());
+      gate.position.set(sx, 1.55, facadeZ + 0.06);
+      bld.add(gate);
+    } else {
+      shopSpots.push({ building: bld, local: new THREE.Vector3(sx, 1.55, facadeZ + 0.08), w: shopW * 0.92 });
+    }
+  }
+}
+
+function addShopQuads(root, spots) {
+  if (!spots.length) return;
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const lit = new Float32Array(spots.length).fill(1);
+  const kind = new Float32Array(spots.length);
+  const curtain = new Float32Array(spots.length);
+  for (let i = 0; i < spots.length; i++) if (i % 5 === 0) curtain[i] = 1;
+  geo.setAttribute('aLit', new THREE.InstancedBufferAttribute(lit, 1));
+  geo.setAttribute('aKind', new THREE.InstancedBufferAttribute(kind, 1));
+  geo.setAttribute('aCurtain', new THREE.InstancedBufferAttribute(curtain, 1));
+  geo.setAttribute('aGain', new THREE.InstancedBufferAttribute(new Float32Array(spots.length).fill(0.42), 1));
+  const shops = new THREE.InstancedMesh(geo, interiorWindowMaterial(), spots.length);
+  const dummy = new THREE.Object3D();
+  const world = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  spots.forEach((spot, i) => {
+    spot.building.updateMatrixWorld(true);
+    world.copy(spot.local).applyMatrix4(spot.building.matrixWorld);
+    spot.building.getWorldQuaternion(quat);
+    dummy.position.copy(world);
+    dummy.quaternion.copy(quat);
+    dummy.scale.set(spot.w, 2.05, 1);
+    dummy.updateMatrix();
+    shops.setMatrixAt(i, dummy.matrix);
+  });
+  shops.instanceMatrix.needsUpdate = true;
+  root.add(shops);
+}
+
 function addWindowQuads(root, spots) {
   if (!spots.length) return;
   const geo = new THREE.PlaneGeometry(1.05, 1.85);
   const lit = new Float32Array(spots.length);
+  const kind = new Float32Array(spots.length);
+  const curtain = new Float32Array(spots.length);
   const order = spots.map((_, i) => i).sort((a, b) => {
     const ha = Math.sin(a * 12.9898 + 78.233) * 43758.5453;
     const hb = Math.sin(b * 12.9898 + 78.233) * 43758.5453;
     return (ha - Math.floor(ha)) - (hb - Math.floor(hb));
   });
   const litCount = Math.round(spots.length * 0.36);
-  for (let i = 0; i < litCount; i++) lit[order[i]] = 1;
+  for (let i = 0; i < litCount; i++) {
+    lit[order[i]] = 1;
+    if (i % 6 === 0) kind[order[i]] = 1;
+  }
+  for (let i = 0; i < spots.length; i++) {
+    const h = Math.sin(i * 19.17 + 3.1) * 43758.5453;
+    if ((h - Math.floor(h)) > 0.62) curtain[i] = 1;
+  }
   geo.setAttribute('aLit', new THREE.InstancedBufferAttribute(lit, 1));
+  geo.setAttribute('aKind', new THREE.InstancedBufferAttribute(kind, 1));
+  geo.setAttribute('aCurtain', new THREE.InstancedBufferAttribute(curtain, 1));
+  geo.setAttribute('aGain', new THREE.InstancedBufferAttribute(new Float32Array(spots.length).fill(1.45), 1));
   const meshWindows = new THREE.InstancedMesh(geo, interiorWindowMaterial(), spots.length);
   meshWindows.castShadow = false;
   meshWindows.receiveShadow = false;
@@ -199,6 +292,7 @@ async function placeTenementRow(root, variants, fe, ac, spots, z0, z1, i0) {
       const ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       const bld = cloneAt(src, x, 0, z + w / 2, ry);
       hideBuriedWindows(bld, spots);
+      dressStorefront(bld, i * 2 + (side < 0 ? 0 : 1), side);
       root.add(bld);
       root.add(cloneAt(fe, side * (ROAD_W / 2 + WALK + 0.12), 4.4, z + w * 0.48, ry));
       root.add(cloneAt(ac, side * (ROAD_W / 2 + WALK - 0.02), 7.1, z + w * 0.28, ry));
@@ -223,8 +317,10 @@ async function addRealBuildings(root, loader) {
   await placeTenementRow(root, variants, fe, ac, spots, LEN / 2, LEN / 2 + 22, i);
   const closer = cloneAt(a, 0, 0, -LEN / 2 - 34, 0);
   hideBuriedWindows(closer, spots);
+  dressStorefront(closer, 9, 1);
   root.add(closer);
   addWindowQuads(root, spots);
+  addShopQuads(root, shopSpots);
 }
 
 async function addRealProps(root, loader) {
@@ -284,7 +380,7 @@ function addVolumes(root, lamps) {
     cone.position.copy(head); cone.position.y -= 3.5;
     cone.rotation.x = Math.PI;
     root.add(cone);
-    const spot = new THREE.SpotLight(0xffb56a, 0.55, 9, 0.3, 0.28, 2.0);
+    const spot = new THREE.SpotLight(0xff9a3c, 1.7, 9.5, 0.34, 0.38, 2.0);
     spot.position.copy(head);
     spot.target.position.set(head.x * 0.05, 0, head.z);
     spot.castShadow = lamps.indexOf(lamp) < 2;
@@ -367,7 +463,7 @@ async function addCarsAndPeople(root, look) {
   }
   const drive = prepCar(sedan, '#1a2a4a'); drive.position.set(2.2, 0, 4); root.add(drive);
   if (look === 'real') {
-    const hl = new THREE.SpotLight(0xdde6f2, 1.15, 22, 0.28, 0.45, 2.0);
+    const hl = new THREE.SpotLight(0xdde6f2, 0.55, 18, 0.26, 0.4, 2.0);
     hl.position.set(2.2, 0.7, 6.4);
     hl.target.position.set(2.2, 0.2, 16);
     root.add(hl); root.add(hl.target);
@@ -380,7 +476,7 @@ async function addCarsAndPeople(root, look) {
   }
 
   const people = [
-    [dannyG, 1.78, -10.0, 1.5, 0.4],
+    [dannyG, 1.78, -4.4, 5.4, -0.55],
     [civG, 1.76, -10.6, 3.4, 3.3],
     [copG, 1.8, 10.2, -4.0, -2.2],
     [civ2G, 1.66, 10.4, 6.5, -1.4],
@@ -391,7 +487,8 @@ async function addCarsAndPeople(root, look) {
   ];
   for (const [g, h, x, z, ry] of people) {
     const p = prepHuman(g, h);
-    p.position.set(x, CURB, z); p.rotation.y = ry; root.add(p);
+    const onRoad = g === dannyG;
+    p.position.set(x, onRoad ? 0 : CURB, z); p.rotation.y = ry; root.add(p);
   }
   drive.userData.mixers = mixers;
   return drive;

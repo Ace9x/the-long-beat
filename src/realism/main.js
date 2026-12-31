@@ -20,7 +20,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = look === 'real' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = look === 'real' ? 0.85 : 1.12;
+renderer.toneMappingExposure = look === 'real' ? 0.74 : 1.12;
 document.getElementById('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -57,10 +57,10 @@ async function setupCurrent() {
 }
 
 async function setupReal() {
-  scene.fog = new THREE.FogExp2(0x0c1420, 0.016);
+  scene.fog = new THREE.FogExp2(0x1a2836, 0.02);
   skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 32, 16), skyMaterial());
   scene.add(skyDome);
-  const hemi = new THREE.HemisphereLight(0x4e6a8c, 0x0a1016, 0.12);
+  const hemi = new THREE.HemisphereLight(0x8aa4c4, 0x1c2028, 0.28);
   scene.add(hemi);
   const moon = new THREE.DirectionalLight(0x7f94b8, 0.08);
   moon.position.set(-20, 40, 10);
@@ -75,7 +75,7 @@ async function setupReal() {
   const hdr = await new RGBELoader().loadAsync('realism/hdri/cobblestone_street_night_1k.hdr');
   const env = pmrem.fromEquirectangular(hdr).texture;
   scene.environment = env;
-  scene.environmentIntensity = 0.25;
+  scene.environmentIntensity = 0.3;
   // Hidden cool fills keep the street readable without lifting the blacks.
   for (const [x, z] of [[-6, -8], [6, 6], [0, 18]]) {
     const fill = new THREE.PointLight(0x8aa0c4, 0.18, 14, 2);

@@ -26,12 +26,12 @@ export function wetRoadMaterial(maps, wet = 1) {
     map: maps.map,
     normalMap: maps.normalMap,
     roughnessMap: maps.roughnessMap,
-    color: 0x171c22,
-    roughness: 0.48,
+    color: 0x030508,
+    roughness: 0.62,
     metalness: 0,
-    clearcoat: 0.14 * wet,
-    clearcoatRoughness: 0.42,
-    envMapIntensity: 0.18,
+    clearcoat: 0.08 * wet,
+    clearcoatRoughness: 0.55,
+    envMapIntensity: 0.12,
   });
   m.normalScale.set(0.85, 0.85);
   m.userData.wet = wet;
@@ -54,8 +54,8 @@ export function wetRoadMaterial(maps, wet = 1) {
         }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float puddle = puddleMask(vRoadWorld.xz);
-        roughnessFactor = mix(0.48, roughnessFactor, 0.35);
-        roughnessFactor = mix(roughnessFactor, 0.08, puddle * uWet);`)
+        roughnessFactor = mix(0.62, roughnessFactor, 0.4);
+        roughnessFactor = mix(roughnessFactor, 0.06, puddle * uWet);`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float wetMask = puddleMask(vRoadWorld.xz);
         diffuseColor.rgb *= mix(1.0, 0.72, uWet * 0.8);
@@ -102,7 +102,7 @@ export function lampHaloMaterial() {
 export function volumeConeMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color(0.72, 0.78, 0.9) }, uPower: { value: 0.055 } },
+    uniforms: { uColor: { value: new THREE.Color(1.0, 0.62, 0.28) }, uPower: { value: 0.055 } },
     vertexShader: `varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0);
         vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
@@ -139,7 +139,7 @@ export function rainSplashMaterial() {
 export function skyMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTop: { value: new THREE.Color('#050814') }, uHor: { value: new THREE.Color('#101826') }, uGlow: { value: new THREE.Color('#1a2838') } },
+    uniforms: { uTop: { value: new THREE.Color('#070b14') }, uHor: { value: new THREE.Color('#1a2836') }, uGlow: { value: new THREE.Color('#243444') } },
     vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
     fragmentShader: `uniform vec3 uTop, uHor, uGlow; varying vec3 vD;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
@@ -163,13 +163,22 @@ export function interiorWindowMaterial() {
     uniforms: {},
     vertexShader: `
       attribute float aLit;
+      attribute float aKind;
+      attribute float aCurtain;
+      attribute float aGain;
       varying vec2 vUv;
       varying float vLit;
+      varying float vKind;
+      varying float vCurtain;
+      varying float vGain;
       varying vec3 vWorld;
       varying vec3 vN;
       void main(){
         vUv = uv;
         vLit = aLit;
+        vKind = aKind;
+        vCurtain = aCurtain;
+        vGain = aGain;
         vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
         vWorld = world.xyz;
         vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
@@ -178,6 +187,9 @@ export function interiorWindowMaterial() {
     fragmentShader: `
       varying vec2 vUv;
       varying float vLit;
+      varying float vKind;
+      varying float vCurtain;
+      varying float vGain;
       varying vec3 vWorld;
       varying vec3 vN;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -201,8 +213,16 @@ export function interiorWindowMaterial() {
         else if (hit.y > 0.96) room = vec3(0.06, 0.06, 0.065);
         float pane = hash(floor(vWorld.xz * 0.35) + floor(vWorld.y));
         if (vLit > 0.5) {
-          room = mix(vec3(0.42, 0.30, 0.16), vec3(0.62, 0.46, 0.26), pane);
-          room *= 0.72 + 0.18 * hit.z;
+          vec3 tungsten = mix(vec3(0.95, 0.58, 0.24), vec3(1.15, 0.78, 0.38), pane);
+          vec3 tv = mix(vec3(0.32, 0.52, 0.95), vec3(0.48, 0.7, 1.1), pane);
+          room = vKind > 0.5 ? tv : tungsten;
+          room *= (1.7 + 0.3 * hit.z) * vGain;
+        }
+        if (vCurtain > 0.5) {
+          float fold = 0.55 + 0.45 * sin(vUv.x * 28.0);
+          float drop = smoothstep(0.08, 0.22, vUv.y) * (1.0 - smoothstep(0.72, 0.98, vUv.x) * 0.15);
+          vec3 cloth = vLit > 0.5 ? room * vec3(0.72, 0.62, 0.5) : vec3(0.08, 0.07, 0.07);
+          room = mix(room, cloth * fold, 0.72 * drop);
         }
         float frame = step(vUv.x, 0.06) + step(0.94, vUv.x) + step(vUv.y, 0.05) + step(0.95, vUv.y);
         room = mix(room, vec3(0.08, 0.07, 0.06), clamp(frame, 0.0, 1.0));
@@ -211,8 +231,41 @@ export function interiorWindowMaterial() {
   });
 }
 
+export function awningMaterial(color) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.02 });
+}
+export function gateMaterial() {
+  return new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.48, metalness: 0.55 });
+}
+export function shopSignMaterial(label, bg, fg) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 512, 128);
+  g.fillStyle = fg;
+  g.font = 'bold 64px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(label, 256, 68);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({
+    map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 2.2,
+    roughness: 0.45, metalness: 0.05, side: THREE.DoubleSide,
+  });
+}
+export function shopInteriorMaterial(warm) {
+  return new THREE.MeshStandardMaterial({
+    color: 0x3a2418,
+    emissive: 0xff9a48,
+    emissiveIntensity: 0.72,
+    roughness: 0.7,
+  });
+}
+
 export function headlightMaterial() {
-  return new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.2, 1.8), toneMapped: false });
+  return new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.5, 1.25), toneMapped: false });
 }
 
 export function markMaterial() {

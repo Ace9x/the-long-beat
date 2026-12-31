@@ -13,7 +13,7 @@ const GradeShader = {
     tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.028 },
     uLift: { value: new THREE.Vector3(0.0, 0.002, 0.008) },
     uGain: { value: new THREE.Vector3(0.97, 0.99, 1.03) },
-    uSat: { value: 0.46 }, uContrast: { value: 1.02 }, uVignette: { value: 0.16 },
+    uSat: { value: 0.78 }, uContrast: { value: 1.02 }, uVignette: { value: 0.16 },
     uChroma: { value: 0.0018 },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
@@ -36,7 +36,9 @@ const GradeShader = {
       c = (c - 0.5) * uContrast + 0.5;
       // Cool shadows only. Warm lamp color stays in the lights, not in the grade.
       float sh = 1.0 - smoothstep(0.015, 0.28, l);
-      c = mix(c, c * vec3(0.86, 0.93, 1.06), sh * 0.35);
+      float mid = 1.0 - smoothstep(0.08, 0.42, l);
+      c = mix(c, c * vec3(0.62, 0.82, 1.18), mid * 0.66);
+      c = mix(c, c * vec3(0.58, 0.8, 1.2), sh * 0.7);
       c = c * uGain + uLift * (1.0 - c);
       float v = smoothstep(0.95, 0.32, length(fromC * vec2(1.15, 1.0)));
       c *= mix(1.0 - uVignette, 1.0, v);
