@@ -8,10 +8,10 @@ import sharp from 'sharp';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const OUT = path.join(ROOT, 'screenshots', 'assets');
 const BASE = process.env.ASSET_BASE || 'http://127.0.0.1:5185';
-const MODELS = [
+const MODELS = (process.env.ASSET_ONLY ? [process.env.ASSET_ONLY] : [
   'cab_1985', 'police_1985', 'rts_bus', 'coin_meter',
   'payphone', 'news_box', 'wire_basket', 'hydrant',
-];
+]);
 const ANGLES = [0, 60, 120, 180, 240, 300];
 
 fs.mkdirSync(OUT, { recursive: true });
