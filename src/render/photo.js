@@ -2,6 +2,8 @@
 // then applied by detailPatch() on top of the procedural materials. Missing files simply skip the patch.
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { PX, PZ } from '../world/layout.js';
+import { G } from './citylight.js';
 export const PHOTO = { ready: false, meta: {}, tex: {}, normals: true };
 const _lin = (v) => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
 export async function loadPhotoTextures(renderer, { normals = true, base = document.baseURI } = {}) {
@@ -45,11 +47,11 @@ export function detailPatch(m, o) {
   m.onBeforeCompile = (sh, r) => {
     prev?.(sh, r);
     Object.assign(sh.uniforms, { tDet: { value: tex }, tDetN: { value: nrm }, tDetR: { value: rough }, uDetRep: { value: rep }, uDetMean: { value: mean },
-      uDetK: { value: o.strength ?? 1 }, uDetNS: { value: o.normalScale ?? 1 }, uWet: WET });
+      uDetK: { value: o.strength ?? 1 }, uDetNS: { value: o.normalScale ?? 1 }, uWet: WET, uDetTime: G.uTime });
     if (world) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDetW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 dw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n dw = instanceMatrix * dw;\n#endif\n vDetW = (modelMatrix * dw).xyz; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D tDet; uniform vec2 uDetRep; uniform vec3 uDetMean; uniform float uDetK, uDetNS, uWet;
+      uniform sampler2D tDet; uniform vec2 uDetRep; uniform vec3 uDetMean; uniform float uDetK, uDetNS, uWet, uDetTime;
       ${nrm ? 'uniform sampler2D tDetN;' : ''} ${rough ? 'uniform sampler2D tDetR;' : ''} ${world ? 'varying vec3 vDetW;' : ''}
       mat3 detTBN(vec3 eye, vec3 N, vec2 uv){ vec3 q0 = dFdx(eye), q1 = dFdy(eye); vec2 s0 = dFdx(uv), s1 = dFdy(uv);
         vec3 q1p = cross(q1, N), q0p = cross(N, q0); vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y;
@@ -63,21 +65,35 @@ export function detailPatch(m, o) {
         ${!world ? `#ifdef USE_EMISSIVEMAP
           vec4 wmS = texture2D(emissiveMap, vEmissiveMapUv); wallM = wmS.g * (1.0 - wmS.r);
         #endif` : ''}
-        vec3 detC = texture2D(tDet, dUv, 1.2).rgb; // biased mip: soft, painted rather than photographic
+        vec3 detC = texture2D(tDet, dUv).rgb;
         ${world ? 'diffuseColor.rgb *= mix(vec3(1.0), detC, uDetK);' : 'diffuseColor.rgb *= mix(vec3(1.0), detC / uDetMean, wallM * uDetK);'}
         ${!world ? `{ float soot = smoothstep(0.15, 0.95, vMapUv.y) * 0.16;
           float drip = detNoise(vec2(vMapUv.x * 18.0, 0.7)) * smoothstep(0.55, 0.05, fract(vMapUv.y * 4.0));
           float street = (1.0 - smoothstep(0.0, 0.22, vMapUv.y)) * 0.22;
           diffuseColor.rgb *= 1.0 - soot - drip * 0.28 - street; }` : ''}
         float puddle = 0.0;
-        ${o.wet ? `puddle = smoothstep(0.42, 0.62, detNoise(vDetW.xz * 0.11) * 0.7 + detNoise(vDetW.xz * 0.5) * 0.3) * uWet;
-          diffuseColor.rgb *= 1.0 - 0.45 * uWet - 0.25 * puddle;` : ''}`)
+        ${o.wet ? (o.road ? `float dxA = abs(fract(vDetW.x / ${PX.toFixed(1)} + 0.5) - 0.5) * ${PX.toFixed(1)};
+          float dzS = abs(fract(vDetW.z / ${PZ.toFixed(1)} + 0.5) - 0.5) * ${PZ.toFixed(1)};
+          float gutter = max(smoothstep(7.3, 9.4, dxA) * (1.0 - smoothstep(9.7, 10.3, dxA)), smoothstep(3.7, 5.3, dzS) * (1.0 - smoothstep(5.7, 6.2, dzS)));
+          float nP = detNoise(vDetW.xz * 0.085) * 0.64 + detNoise(vDetW.xz * 0.34) * 0.36;
+          puddle = smoothstep(0.58, 0.74, nP + gutter * 0.20) * uWet;
+          float damp = uWet * (1.0 - puddle);
+          diffuseColor.rgb *= 1.0 - 0.06 * damp - 0.38 * puddle - gutter * uWet * 0.10;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.30, 0.50, 0.20))), 0.35);`
+          : `puddle = smoothstep(0.78, 0.90, detNoise(vDetW.xz * 0.16)) * uWet * 0.35;
+          diffuseColor.rgb *= 1.0 - 0.10 * uWet - 0.08 * puddle;`) : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         ${rough ? 'roughnessFactor *= mix(0.75, 1.15, texture2D(tDetR, dUv).g);' : ''}
-        ${o.wet ? 'roughnessFactor = mix(roughnessFactor, 0.34, uWet * 0.82); roughnessFactor *= mix(0.78, 1.28, detNoise(vDetW.xz * 0.35)); roughnessFactor = mix(roughnessFactor, 0.035, puddle);' : ''}`)
+        ${o.wet ? (o.road
+          ? 'roughnessFactor = mix(roughnessFactor, 0.46, uWet * (1.0 - puddle)); roughnessFactor = mix(roughnessFactor, 0.08, puddle);'
+          : 'roughnessFactor = mix(roughnessFactor, 0.58, uWet * 0.7); roughnessFactor = mix(roughnessFactor, 0.22, puddle);') : ''}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${nrm ? `{ vec3 dn = texture2D(tDetN, dUv).xyz * 2.0 - 1.0; dn.xy *= uDetNS * wallM * (1.0 - puddle);
-          normal = normalize(detTBN(-vViewPosition, normal, dUv) * dn); }` : ''}`);
+          normal = normalize(detTBN(-vViewPosition, normal, dUv) * dn); }` : ''}
+        ${o.wet && o.road ? `{ vec2 rp = vDetW.xz * 2.6;
+          vec3 ripple = normalize(vec3(sin(rp.x * 3.1 + uDetTime * 1.4) * 0.07, 1.0, cos(rp.y * 2.7 - uDetTime * 1.1) * 0.07));
+          vec3 rippleV = normalize((viewMatrix * vec4(ripple, 0.0)).xyz);
+          normal = normalize(mix(normal, rippleV, puddle * 0.85)); }` : ''}`);
   };
   const pk = m.customProgramCacheKey && m.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
   m.customProgramCacheKey = () => 'det-' + o.mode + (nrm ? 'n' : '') + (rough ? 'r' : '') + (o.wet ? 'w' : '') + (pk ? pk() : '');

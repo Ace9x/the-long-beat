@@ -9,7 +9,7 @@
 - A tall thin chromatic streak on the left or right edge, or edge fringe above 3.5%
 - A pose metric worse than the baseline in `gates.json` by more than the slack in that file
 
-Warmth and saturation caps from the isolated street test do not apply to the live map. The owner kept the warm sodium grade.
+Warmth and saturation caps from the isolated street test do not apply to the live map. The later mixed-light pass keeps sodium lamps warm and lets signals, shops and the sky keep their own colours.
 
 Median luma is recorded. A rise of more than 8 above the baseline fails, so a pass cannot buy brightness by blowing the street out.
 

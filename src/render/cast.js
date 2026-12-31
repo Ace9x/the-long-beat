@@ -12,7 +12,10 @@ function rimPatch(m, rim) {
       '#include <opaque_fragment>',
       `vec3 castView = normalize(vViewPosition);
        float castRim = pow(1.0 - saturate(dot(normal, castView)), 2.6);
-       outgoingLight += castRim * uCastRim * vec3(0.72, 0.78, 0.9);
+       outgoingLight += castRim * uCastRim * vec3(0.70, 0.80, 1.0);
+       float castFres = pow(1.0 - saturate(dot(normal, castView)), 1.4);
+       outgoingLight += castFres * uCastRim * 0.7 * vec3(0.82, 0.88, 1.0);
+       outgoingLight *= 0.82;
        #include <opaque_fragment>`
     );
     // Cheap subsurface: wrap the diffuse so ears and the nose stay warm in shade.
@@ -38,10 +41,10 @@ export function castMaterial(src) {
   m.userData.noSnow = true;
   if (slot === 'skin') {
     m.roughness = 0.46; m.sheen = 0.35; m.sheenColor = new THREE.Color(0.62, 0.28, 0.2); m.sheenRoughness = 0.55;
-    m.userData.castSkin = true; rimPatch(m, 0.2);
+    m.userData.castSkin = true; rimPatch(m, 0.28);
   } else if (slot === 'hair') {
     m.roughness = 0.5; m.anisotropy = 0.7; m.alphaTest = 0.38; m.transparent = false; m.side = THREE.DoubleSide;
-    rimPatch(m, 0.16);
+    rimPatch(m, 0.28);
   } else if (slot === 'eyes') {
     m.roughness = 0.08; m.clearcoat = 1; m.clearcoatRoughness = 0.04; rimPatch(m, 0.08);
   } else if (slot === 'leather') {
@@ -50,16 +53,16 @@ export function castMaterial(src) {
     m.sheen = 0.34; m.sheenRoughness = 0.46; m.sheenColor = new THREE.Color(0.38, 0.26, 0.18);
     m.clearcoat = 0.16; m.clearcoatRoughness = 0.52;
     m.envMapIntensity = 1.05;
-    rimPatch(m, 0.22);
+    rimPatch(m, 0.32);
   } else if (slot === 'beanie') {
     m.roughness = 0.88; m.sheen = 0.22; m.sheenRoughness = 0.8; m.sheenColor = new THREE.Color(0.18, 0.18, 0.2);
     rimPatch(m, 0.08);
   } else if (slot === 'pants') {
     m.roughness = 0.78; m.sheen = 0.12; m.sheenRoughness = 0.8; m.sheenColor = new THREE.Color(0.22, 0.26, 0.32);
-    rimPatch(m, 0.18);
+    rimPatch(m, 0.36);
   } else {
     m.roughness = slot === 'cloth' ? 0.68 : 0.76; m.sheen = 0.16; m.sheenRoughness = 0.72; m.sheenColor = new THREE.Color(0.35, 0.32, 0.28);
-    rimPatch(m, 0.1);
+    rimPatch(m, 0.28);
   }
   return m;
 }

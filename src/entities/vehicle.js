@@ -333,7 +333,7 @@ export class Vehicle {
     const lat = this.w * vf * 0.004;
     this.mesh.rotation.z = clamp(lat, -0.06, 0.06);
     const braking = this.brake > 0 || (this.throttle < 0 && vf > 0.5);
-    this.tailMat.color.setRGB(braking ? 2.2 : 0.35 + night * 0.6, 0.02, 0.02);
+    this.tailMat.color.setRGB(braking ? 2.4 : 0.45 + night * 1.15, 0.03, 0.03);
     if (this.glows === undefined) { this.glows = []; this.mesh.traverse(o => { if (o.userData.lampGlow) this.glows.push(o); }); }
     for (const gl of this.glows) gl.material.opacity = gl.userData.lampGlow === 'head' ? night * 0.9 * (this.health > 0 && this.driver ? 1 : 0) : (this.driver ? (braking ? 0.95 : night * 0.45) : 0);
     if (this.pool) { this.pool.material.opacity = night * 0.04 * (this.health > 0 ? 1 : 0); this.pool.visible = night > 0.05; }

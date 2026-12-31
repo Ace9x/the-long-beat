@@ -22,17 +22,18 @@ export function reflectPatch(m, k = 1) {
         if (uReflOn > 0.01) {
           vec2 ruv = clamp(vReflUv.xy / max(vReflUv.w, 0.0001), 0.001, 0.999);
           ruv += (normal.xy - normalize(vNormal).xy) * 0.07;
-          float rough = clamp(roughnessFactor, 0.0, 1.0), spread = 0.002 + rough * 0.016;
-          vec3 rc = texture2D(tRefl, ruv).rgb * 0.38;
-          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, spread * 2.4), 0.001, 0.999)).rgb * 0.2;
-          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, spread * 2.4), 0.001, 0.999)).rgb * 0.2;
-          rc += texture2D(tRefl, clamp(ruv + vec2(spread * 0.35, spread * 5.2), 0.001, 0.999)).rgb * 0.11;
-          rc += texture2D(tRefl, clamp(ruv - vec2(spread * 0.35, spread * 5.2), 0.001, 0.999)).rgb * 0.11;
-          float puddle = smoothstep(0.2, 0.05, rough);
-          float wetRoad = 1.0 - rough * 0.72;
+          float rough = clamp(roughnessFactor, 0.0, 1.0);
+          float puddle = 1.0 - smoothstep(0.10, 0.22, rough);
+          float damp = (1.0 - smoothstep(0.40, 0.62, rough)) * (1.0 - puddle);
+          float spread = 0.004 + (1.0 - puddle) * 0.01;
+          vec3 rc = texture2D(tRefl, ruv).rgb * 0.34;
+          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, spread * 3.0), 0.001, 0.999)).rgb * 0.18;
+          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, spread * 3.0), 0.001, 0.999)).rgb * 0.18;
+          rc += texture2D(tRefl, clamp(ruv + vec2(0.0, spread * 7.0), 0.001, 0.999)).rgb * 0.15;
+          rc += texture2D(tRefl, clamp(ruv - vec2(0.0, spread * 7.0), 0.001, 0.999)).rgb * 0.15;
           float ndv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-          float fres = 0.06 + 0.94 * pow(1.0 - ndv, 3.6);
-          outgoingLight += rc * fres * uReflOn * uReflK * (wetRoad + puddle * 0.55);
+          float fres = 0.08 + 0.92 * pow(1.0 - ndv, 3.2);
+          outgoingLight += rc * fres * uReflOn * uReflK * (puddle * 1.35 + damp * 0.28);
         }
         #include <opaque_fragment>`);
   };
@@ -58,7 +59,7 @@ export class PlanarReflection {
     if (wet < 0.02) return;
     if (this.frame++ % every !== 0 && this.rt) return;
     const r = this.r, sz = r.getDrawingBufferSize(new THREE.Vector2());
-    this.ensure(Math.max(64, Math.round(sz.x * 0.5)), Math.max(64, Math.round(sz.y * 0.5)));
+    this.ensure(Math.max(64, Math.round(sz.x * 0.33)), Math.max(64, Math.round(sz.y * 0.33)));
     // mirror the camera in the plane y=0
     camera.updateMatrixWorld();
     const c = this.cam, p = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);

@@ -24,3 +24,11 @@ Later passes start from this list. Change a line only by adding a new dated entr
 - Steam near a lamp takes the sodium colour, as in `board_02` and `board_04`.
 - A near storefront seen along the wall fades toward the dark surround so atlas colour does not stretch into a rainbow band.
 - The artifact check fails a tall chromatic streak, or edge fringe above 3.5%. A rainy walk margin can show sodium, sky and wet-road colour in several hues. That hue count is recorded and does not fail the frame unless a streak or the fringe gate is also present.
+
+## 2026-12-31 — mixed night light and wet road
+
+- The live-map night grade is no longer a single sodium-brown wash. Sodium lamps stay near 2000K, and signals, tail lights, shop fluorescents and a cool blue sky keep their own colours.
+- AgX tone mapping, bloom threshold 1.05, and a light rain haze replace the sepia grain and the speed-blur smear.
+- Wet asphalt is mid-grey. Puddles cover a minority of the road, biased to the gutters, and carry the planar reflection. Damp road between them stays rougher. Sidewalks stay grey concrete slabs.
+- Static lamp pools are baked into a world-space ground lightmap. Two to four shadowed spots stay live near the player. A cool rim and a contact shadow separate the player from the street.
+- Highlight caps and the median slack in `gates.json` still apply.

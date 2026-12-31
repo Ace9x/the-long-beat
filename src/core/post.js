@@ -10,9 +10,9 @@ import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 
 const GradeShader = {
   uniforms: {
-    tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.06 }, uVignette: { value: 0.35 },
-    uLift: { value: new THREE.Vector3(0.02, 0.025, 0.04) }, uGain: { value: new THREE.Vector3(1.05, 1.0, 0.92) },
-    uSat: { value: 0.88 }, uContrast: { value: 1.08 }, uChroma: { value: 0.0 }, uLetterbox: { value: 0 }, uFlash: { value: 0 },
+    tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.012 }, uVignette: { value: 0.18 },
+    uLift: { value: new THREE.Vector3(0.012, 0.014, 0.02) }, uGain: { value: new THREE.Vector3(1.0, 1.0, 1.02) },
+    uSat: { value: 1.02 }, uContrast: { value: 1.05 }, uChroma: { value: 0.0 }, uLetterbox: { value: 0 }, uFlash: { value: 0 },
     uRes: { value: new THREE.Vector2(1280, 720) }, uNight: { value: 0 },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
@@ -28,12 +28,11 @@ const GradeShader = {
         c = vec3(texture2D(tDiffuse, uv + off).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - off).b);
       } else c = texture2D(tDiffuse, uv).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(l), c, mix(uSat, 1.05, uNight));
+      c = mix(vec3(l), c, uSat);
       c = (c - 0.5) * uContrast + 0.5;
-      // night split-tone: shadows sink to blue-black, lit areas stay warm
-      float sh = 1.0 - smoothstep(0.02, 0.55, l);
-      c = mix(c, c * vec3(0.72, 0.84, 1.16) + vec3(0.0, 0.004, 0.018), uNight * sh * 0.62);
-      c.b = max(c.b, min(c.r, c.g) * 0.18 * uNight);
+      // night: cool the shadows toward the sky, leave lit signs and lamps their own colour
+      float sh = 1.0 - smoothstep(0.02, 0.42, l);
+      c = mix(c, c * vec3(0.86, 0.92, 1.08) + vec3(0.0, 0.004, 0.016), uNight * sh * 0.38);
       c = c * uGain + uLift * (1.0 - c);
       float v = smoothstep(0.85, 0.25, length((uv - 0.5) * vec2(1.25, 1.0)));
       c *= mix(1.0 - uVignette, 1.0, v);
@@ -45,9 +44,9 @@ const GradeShader = {
 };
 
 export const ERA_GRADES = {
-  1975: { lift: [0.05, 0.035, 0.015], gain: [1.1, 1.0, 0.82], sat: 0.8, contrast: 1.1, grain: 0.09, chroma: 0, lamp: [1.0, 0.5, 0.15] },
-  1985: { lift: [0.03, 0.015, 0.05], gain: [1.06, 0.98, 1.0], sat: 0.95, contrast: 1.1, grain: 0.06, chroma: 0, lamp: [1.0, 0.52, 0.18] },
-  1995: { lift: [0.01, 0.025, 0.045], gain: [0.97, 1.0, 1.06], sat: 0.85, contrast: 1.04, grain: 0.03, chroma: 0, lamp: [0.95, 0.75, 0.5] },
+  1975: { lift: [0.016, 0.014, 0.018], gain: [1.02, 0.99, 0.96], sat: 0.96, contrast: 1.06, grain: 0.016, chroma: 0, lamp: [1.0, 0.54, 0.2] },
+  1985: { lift: [0.012, 0.014, 0.02], gain: [1.0, 1.0, 1.02], sat: 1.04, contrast: 1.05, grain: 0.012, chroma: 0, lamp: [1.0, 0.55, 0.22] },
+  1995: { lift: [0.01, 0.016, 0.024], gain: [0.98, 1.0, 1.04], sat: 1.0, contrast: 1.03, grain: 0.01, chroma: 0, lamp: [0.96, 0.72, 0.48] },
 };
 
 export class Post {
@@ -57,7 +56,7 @@ export class Post {
     this.composer.addPass(new RenderPass(scene, camera));
     const s = renderer.getSize(new THREE.Vector2());
     this.size = s.clone();
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), 0.5, 0.55, 0.82);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(s.x / 2, s.y / 2), 0.28, 0.42, 1.05);
     this.composer.addPass(this.bloom);
     this.blur = new AfterimagePass(0); this.blur.enabled = false;
     // true frame blend (not the stock max() trail): out = mix(new, previous, damp)
@@ -97,19 +96,13 @@ export class Post {
     if (!this.enabled) { this.renderer.render(this.scene, this.camera); return; }
     const u = this.grade.uniforms;
     u.uTime.value += dt;
-    u.uGrain.value = this.grainOn ? this.baseGrain * (1 + night * 0.6) : 0;
+    u.uGrain.value = this.grainOn ? this.baseGrain * 0.45 : 0;
     this.bloom.enabled = this.bloomOn;
-    this.bloom.strength = 0.06 + night * 0.04;
-    this.bloom.threshold = 1.35;
-    this.bloom.radius = 0.16;
+    this.bloom.strength = 0.16 + night * 0.14;
+    this.bloom.threshold = 1.05;
+    this.bloom.radius = 0.38;
     u.uNight.value = night;
-    // speed blur: ramps in only after sustained speed, history dropped on camera cuts (respawn/teleport)
-    const mb = this.motionBlur || 0, cp = this.camera.position;
-    const cut = this._camPrev ? this._camPrev.distanceToSquared(cp) > 36 : true;
-    (this._camPrev ||= cp.clone()).copy(cp);
-    this.blurFrames = mb > 0.02 && !cut ? (this.blurFrames || 0) + 1 : 0;
-    this.blur.enabled = this.blurFrames > 0;
-    this.blur.uniforms.damp.value = this.blurFrames > 1 ? Math.min(0.3, mb) * Math.min(1, (this.blurFrames - 1) / 12) : 0;
+    this.blur.enabled = false;
     this.composer.render(dt);
   }
 }

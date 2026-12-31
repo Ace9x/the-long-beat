@@ -35,7 +35,7 @@ vec3 streetLight(vec3 p, vec3 n){
     vec2 h = uLampRect.xy + (q + t.xy) * uLampRect.z;
     s += lampTerm(p, n, vec3(h.x, 7.4, h.y));
   }
-  return uLampColor * s * uNight * uLampPower * 1.55;
+  return uLampColor * s * uNight * uLampPower * 0.48;
 }
 `;
 const LIGHT_FN = /* glsl */`
@@ -81,7 +81,7 @@ vec3 streetLight(vec3 p, vec3 n){
     s += lampTerm(p, n, vec3(x, 7.4, j - 4.5));
     s += lampTerm(p, n, vec3(x, 7.4, j + 4.5));
   }
-  return uLampColor * s * uNight * uLampPower * 1.55;
+  return uLampColor * s * uNight * uLampPower * 0.48;
 }
 //GRID_END
 `;
@@ -157,12 +157,13 @@ export function patchCityLight(mat, extra = {}) {
           #endif
           vec3 sl = streetLight(vSLWorld, wn);
           reflectedLight.directDiffuse += diffuseColor.rgb * sl;
+          reflectedLight.indirectDiffuse += vec3(0.018, 0.024, 0.034) * uNight * clamp(wn.y, 0.0, 1.0);
           #ifdef STANDARD
-            reflectedLight.directSpecular += uLampColor * slSpec * uNight * uLampPower * 0.9 * (1.0 - roughnessFactor * 0.85);
+            reflectedLight.directSpecular += uLampColor * slSpec * uNight * uLampPower * 0.22 * (1.0 - roughnessFactor * 0.7);
           #endif
           #if CL_RIM == 1
-            float rim = pow(1.0 - max(dot(wn, slV), 0.0), 2.4);
-            reflectedLight.directDiffuse += uLampColor * rim * uNight * uLampPower * 0.42;
+            float rim = pow(1.0 - max(dot(wn, slV), 0.0), 2.1);
+            reflectedLight.directDiffuse += mix(uLampColor, vec3(0.55, 0.72, 1.0), 0.45) * rim * uNight * uLampPower * 0.55;
           #endif
         }`)
       .replace('#include <opaque_fragment>', `#if CL_GRAZE == 1
