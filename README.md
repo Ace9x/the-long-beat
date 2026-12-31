@@ -110,4 +110,5 @@ npm run preview               # serves dist/ on http://localhost:4185 (fixed por
 - `node tools/eratest.mjs`: era cars and traffic mix, 1975 call boxes, broken payphones, 1995 cell-phone witnesses, signage atlases.
 - `node tools/modeltest.mjs`: glTF car and human pipeline, plus fallbacks.
 - `node tools/check-materials.mjs`: no material construction outside `src/render`.
+- `npm run playtest`: rebuilds the three comparison cameras and a 10-second walk, then fails if the lighting gates regress or a frame shows a rainbow wall streak. Targets, the night lighting board and decisions live in `docs/references/`.
 - `window.__dbg` exposes deterministic `step(n, dt)`, `hour()`, `tp()`, `heat()`, `enterNearest()` and more.

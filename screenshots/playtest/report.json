@@ -1,0 +1,81 @@
+{
+  "ok": true,
+  "url": "http://127.0.0.1:4222/?quality=high&map=grid",
+  "state": {
+    "t": 18.47,
+    "hour": 22.71,
+    "x": 289.4,
+    "z": 837.6,
+    "car": null,
+    "heat": 0,
+    "units": 2,
+    "cops": 2,
+    "peds": 104,
+    "cars": 48,
+    "crimes": 0,
+    "mission": "drive",
+    "calls": 1,
+    "tris": 1
+  },
+  "shots": [
+    "screenshots/playtest/onfoot.png",
+    "screenshots/playtest/curb.png",
+    "screenshots/playtest/drive.png",
+    "screenshots/playtest/walk_01.png",
+    "screenshots/playtest/walk_02.png",
+    "screenshots/playtest/walk_03.png",
+    "screenshots/playtest/walk_04.png",
+    "screenshots/playtest/walk_05.png",
+    "screenshots/playtest/walk_06.png",
+    "screenshots/playtest/walk_07.png",
+    "screenshots/playtest/walk_08.png",
+    "screenshots/playtest/walk_09.png",
+    "screenshots/playtest/walk_10.png"
+  ],
+  "walk": [
+    "walk_01.png",
+    "walk_02.png",
+    "walk_03.png",
+    "walk_04.png",
+    "walk_05.png",
+    "walk_06.png",
+    "walk_07.png",
+    "walk_08.png",
+    "walk_09.png",
+    "walk_10.png"
+  ],
+  "stats": [
+    {
+      "file": "/agent/repos/the-long-beat/screenshots/playtest/onfoot.png",
+      "pct_luma_gt_230": 0.01,
+      "largest_glare_pct": 0.01,
+      "warmth_R_minus_B": 10.6,
+      "saturation": 0.439,
+      "pct_near_black": 12.9,
+      "median_luma": 46.6,
+      "warm_pct": 45.2
+    },
+    {
+      "file": "/agent/repos/the-long-beat/screenshots/playtest/curb.png",
+      "pct_luma_gt_230": 0,
+      "largest_glare_pct": 0,
+      "warmth_R_minus_B": 22.9,
+      "saturation": 0.395,
+      "pct_near_black": 3.6,
+      "median_luma": 59.7,
+      "warm_pct": 68
+    },
+    {
+      "file": "/agent/repos/the-long-beat/screenshots/playtest/drive.png",
+      "pct_luma_gt_230": 0,
+      "largest_glare_pct": 0,
+      "warmth_R_minus_B": 17,
+      "saturation": 0.385,
+      "pct_near_black": 4.5,
+      "median_luma": 53.9,
+      "warm_pct": 56
+    }
+  ],
+  "failures": [],
+  "errors": []
+}

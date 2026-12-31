@@ -24,13 +24,17 @@ import { setLook } from './registry.js';
 import { ENV, WET } from './photo.js';
 import { Rain, Snow } from './rain.js';
 import { PlanarReflection, REFL } from './reflect.js';
+import { StreetDetail } from './streetdetail.js';
+import { BakedCorner } from './bakedcorner.js';
+import { NightLights } from './nightlights.js';
 
 export class StylizedLook {
   constructor(game) {
     this.g = game;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+    r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.05;
+    game.scene.environmentIntensity = 0.3;
     document.getElementById('app').appendChild(r.domElement);
     this.materials = new StylizedMaterials(this); // all materials, by semantic slot
     setLook(this);
@@ -92,17 +96,27 @@ export class StylizedLook {
     this.envU.uTop.value.copy(su.uTop.value); this.envU.uHor.value.copy(su.uHorizon.value); this.envU.uGlow.value.copy(su.uGlow.value);
     this.envU.uNight.value = this.sky.night; this.envU.uLamp.value.copy(G.uLampColor.value);
     const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 0.1, 20, { size: 128 });
-    ENV.tex = this.envRT.texture; ENV.k = 0.75 - this.sky.night * 0.2;
+    ENV.tex = this.envRT.texture; ENV.k = 0.3;
+    this.g.scene.environment = ENV.tex;
+    this.g.scene.environmentIntensity = 0.3;
     for (const ref of ENV.mats) { const m = ref.deref(); if (!m) { ENV.mats.delete(ref); continue; } const first = !m.envMap; m.envMap = ENV.tex; m.envMapIntensity = (m.userData.envK ?? 1) * ENV.k; if (first) m.needsUpdate = true; }
     old?.dispose();
   }
   render(dt) {
-    window.__G ||= G; this.renderer.toneMappingExposure = 1.0 - this.sky.night * 0.08;
+    window.__G ||= G; this.renderer.toneMappingExposure = 0.88 + this.sky.night * 0.03;
+    this.detail ||= new StreetDetail(this.g);
+    this.detail.update(this.sky.night, this.g.env?.cur?.rain || 0);
+    // Steam is emitted here, after fx.update in the step. Refresh alpha so a capture sees the plume.
+    this.g.fx?.steam?.update(0);
+    this.baked ||= new BakedCorner(this.g);
+    if (!this.baked.ready) this.baked.bake();
+    this.baked.update();
+    this.nightLights ||= new NightLights(this.g);
+    this.nightLights.update(this.sky.night, WET.value);
     const q = this.g.settings.quality, wet = WET.value;
-    if (q !== 'low' && this.g.settings.reflections !== false) { this.refl ||= new PlanarReflection(this.renderer); this.refl.render(this.g.scene, this.g.camera, wet, q === 'high' ? 1 : 2); }
+    if (q !== 'low' && this.g.settings.reflections !== false) { this.refl ||= new PlanarReflection(this.renderer); this.refl.render(this.g.scene, this.g.camera, wet, 2); }
     else REFL.on.value = 0;
-    const car = this.g.player?.car; // speed blur while driving fast (Medium/High)
-    this.post.motionBlur = q !== 'low' && car ? Math.max(0, Math.min(1, (car.speed - 14) / 26)) * 0.55 : 0;
+    this.post.motionBlur = 0;
     this.post.render(dt, this.sky.night);
   }
 }

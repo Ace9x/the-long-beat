@@ -10,10 +10,30 @@
 - **Third-party art (all CC0 1.0, public domain; no attribution required, credited with thanks):**
   - **People**: Quaternius, *Ultimate Modular Men* and *Ultimate Modular Women* (quaternius.com), with their animations. Rebuilt by `tools/build-people.mjs` (single skin, palette recolours, shared animation sets, Meshopt) into `public/models/people/`.
   - **Cars**: Grab3D, *Cozy Retro Cars* (grab3d.com). Reproportioned, decimated, 512 px WebP textures and paint masks by `tools/build-cars.mjs`, written to `public/models/cars/`.
-  - **Surface detail textures**: Poly Haven (polyhaven.com): red_brick_03, red_bricks_04, dark_brick_wall, yellow_bricks, painted_worn_brick, large_sandstone_blocks_01, concrete_wall_008, asphalt_02, concrete_pavement and concrete_floor_02. Cut to 1K WebP by `tools/build-textures.mjs`, written to `public/textures/`.
+  - **Surface detail textures**: Poly Haven (polyhaven.com): red_brick_03, red_bricks_04, dark_brick_wall, yellow_bricks, painted_worn_brick, brown_brick_02, brick_wall_11, brick_wall_07, large_sandstone_blocks_01, sandstone_blocks_04, concrete_wall_008, asphalt_02, concrete_pavement and concrete_floor_02. Cut to 1K WebP and KTX2 (UASTC) by `tools/build-textures.mjs`, written to `public/textures/`. Brick and brownstone walls use colour, normal and roughness maps.
   - **Realistic-proportion people (Medium/High quality)**: MakeHuman base mesh, proxies and clothes (makehumancommunity.org; assets by the MakeHuman team, Cortu, Elvaerwyn and MargaretToigo), eye texture by Tonio Loewald, and the Quaternius *Universal Animation Library* skeleton and animations. All CC0 1.0. Built by `tools/build-cast.mjs` + `tools/cast-manifest.mjs` into `public/models/cast/`. Per-model lists are in `assets-src/cast/licences-*.json`.
 - **Skin tones** for the cast: the Monk Skin Tone Scale by Dr. Ellis Monk and Google, CC BY 4.0 (https://skintone.google/). Used to pick the skin colours.
 - **Map data**: © OpenStreetMap contributors, available under the Open Database License (ODbL), https://www.openstreetmap.org/copyright. The East New York streets, building footprints/heights, shops, parks and elevated lines are built from it (`tools/fetch-osm.sh`, `tools/build-osm.mjs` → `public/maps/eny.json`). Shop names are replaced with period generic signs.
-- **Everything else is procedural and original to this project.** That covers facade layouts, storefront and neon signs, graffiti, fire escapes, stoops, props, the sky, rain, particles and all sound (WebAudio synthesis).
+- **1985 street assets** (`public/models/nyc1985/`): tevy City Taxi (CC0, https://tevy.dev/models/city-taxi), repainted as the 1985 cab and patrol sedan; Grab3D newspaper stand and fire hydrant (CC0), re-exported as `news_box.glb` and `hydrant.glb`; RTS-style bus, coin meter, payphone, and wire basket built in Blender for this project.
+- **1985 cast** (`public/models/cast/det_rocket_m.glb` and `ped_rocket_*.glb`): Microsoft Rocketbox avatars, MIT License, Copyright (c) 2020 Microsoft. https://github.com/microsoft/Microsoft-Rocketbox
+  - Player: `Male_Adult_20` body (hoodie, jeans, sneakers) with the `Male_Adult_08` head, the youngest full Rocketbox adult male near 30, retextured to the 1985 turnaround (charcoal beanie, open worn brown leather jacket, grey hoodie, straight jeans, off-white canvas sneakers). Rocketbox has no beanie or open leather jacket, so those meshes are built in `tools/characters/build_rocketbox_cast.py` and skinned to the same rig. Reference views are AI concept art, noted in `docs/references/`.
+  - Pedestrians: `Female_Adult_01` (shirt retinted to the red top on Clinton Street, 1982), `Female_Adult_04` (leather jacket, cargo pants retinted to straight denim), `Male_Adult_12` (stonewash denim jacket and jeans). Clothing follows the 1979–85 street photos in `docs/references/`.
+  - Idle, walk, and run clips are Rocketbox biped animations (`m_idle_neutral_01`, `m_walk_neutral`, `m_run_neutral` and the female equivalents), retargeted onto the same skeleton. Facial blendshapes were stripped for the web build.
+  - Converted by `tools/characters/build_rocketbox_cast.py` (split skin, hair, eye, and cloth materials, 1024 px maps, KTX2, Meshopt, LOD1 at about half the triangles).
+- **Night-street reference photographs** (`docs/references/frames/`):
+  - Billie Grace Ward, *Rainy Sidewalk, Lincoln Center* and *Rainy Night*, CC BY 2.0, via Wikimedia Commons.
+  - Bruce Emmerling, *A night street scene in NYC*, CC BY-SA 4.0, via Wikimedia Commons.
+- **Night lighting board** (`docs/references/board/`, `board_01`–`board_14`). Full Commons pages are in `docs/references/board/SOURCES.md`.
+  - Angelo DeSantis, *New York night during a break in the rain*, CC BY 2.0.
+  - Anyasiberia, *After the rain is over*, CC BY-SA 4.0.
+  - Eden, Janine and Jim, *Wet 23rd Street*, *Rainy Avenue A*, *On Avenue A*, *First Avenue Rain on the night between August 6-7*, *East Seven Deli*, *East 13th Street Night* and *7th & B*, CC BY 2.0.
+  - Ron Kiley, *Steamy Pike Street*, CC BY 2.0.
+  - Steven Pisano, *Chinatown Near Midnight*, CC BY 2.0.
+  - spurekar, *Corner Bodega*, CC BY 2.0.
+  - Paul Sableman, *Orange Light in Manhattan*, CC BY 2.0.
+  - TedQuackenbush, *West 42nd Street New York City-June 20, 1984*, CC BY-SA 3.0.
+- **Window interiors**: interior-mapping approach referenced from Night Rally by ZazaGdev (https://github.com/ZazaGdev/night-rally, MIT). The shader in `src/render/windows.js` is original to this project.
+- **Reference photographs** in `docs/references/` are Wikimedia Commons street photos used only as visual targets. Authors and licences are listed in `docs/references/SOURCES.md`. They are not game textures.
+- **Everything else is procedural and original to this project.** That covers the modular brownstone/tenement kit (recessed windows, sills, lintels, cornices, stoops, fire escapes, AC units), storefront and neon signs, graffiti, props, the sky, rain, particles and all sound (WebAudio synthesis). No Tripo, TRELLIS.2 or Meshy assets are used.
 - No Rockstar assets and no re3/reVC/OpenRW code are used.
 - "THE LONG BEAT", the NYMP, Danny Quiñones, Mulcahy, Teddy Boyce and "Smoke" are original fictional names. The project is not affiliated with any existing game, publisher or police department.

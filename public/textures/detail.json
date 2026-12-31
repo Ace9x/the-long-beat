@@ -6,7 +6,8 @@
    0.4182,
    0.3276,
    0.2967
-  ]
+  ],
+  "ktx2": true
  },
  "brick_red2": {
   "src": "polyhaven.com/a/red_bricks_04",
@@ -15,7 +16,8 @@
    0.3801,
    0.231,
    0.1141
-  ]
+  ],
+  "ktx2": true
  },
  "brick_dark": {
   "src": "polyhaven.com/a/dark_brick_wall",
@@ -24,7 +26,8 @@
    0.326,
    0.2771,
    0.2234
-  ]
+  ],
+  "ktx2": true
  },
  "brick_tan": {
   "src": "polyhaven.com/a/yellow_bricks",
@@ -33,7 +36,8 @@
    0.6024,
    0.5519,
    0.4309
-  ]
+  ],
+  "ktx2": true
  },
  "brick_paint": {
   "src": "polyhaven.com/a/painted_worn_brick",
@@ -42,7 +46,38 @@
    0.6692,
    0.6158,
    0.4702
-  ]
+  ],
+  "ktx2": true
+ },
+ "brick_brown": {
+  "src": "polyhaven.com/a/brown_brick_02",
+  "metres": 1.2,
+  "mean": [
+   0.7165,
+   0.5691,
+   0.412
+  ],
+  "ktx2": true
+ },
+ "brick_weathered": {
+  "src": "polyhaven.com/a/brick_wall_11",
+  "metres": 2,
+  "mean": [
+   0.4184,
+   0.3498,
+   0.2748
+  ],
+  "ktx2": true
+ },
+ "brick_soot": {
+  "src": "polyhaven.com/a/brick_wall_07",
+  "metres": 2.2,
+  "mean": [
+   0.602,
+   0.4529,
+   0.3173
+  ],
+  "ktx2": true
  },
  "ashlar": {
   "src": "polyhaven.com/a/large_sandstone_blocks_01",
@@ -51,7 +86,18 @@
    0.5749,
    0.5218,
    0.4102
-  ]
+  ],
+  "ktx2": true
+ },
+ "brownstone": {
+  "src": "polyhaven.com/a/sandstone_blocks_04",
+  "metres": 2.4,
+  "mean": [
+   0.7755,
+   0.6469,
+   0.5021
+  ],
+  "ktx2": true
  },
  "limestone": {
   "src": "polyhaven.com/a/concrete_wall_008",

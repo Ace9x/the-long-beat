@@ -77,9 +77,10 @@ export class Crowd {
   constructor(game) {
     this.game = game; this.peds = []; this.density = 1; this.spawnT = 0;
   }
-  get target() { return Math.round((L.MAP ? 95 : 80) * this.density * (this.game.env ? this.game.env.pedScale : 1)); }
+  get target() { return Math.round((L.MAP ? 120 : 110) * this.density * (this.game.env ? this.game.env.pedScale : 1)); }
   spawnCiv(x, z, nav) {
     const look = randomLook('civ'); this.game.env?.dress(look); // season clothes, umbrella in the rain
+    if ((this.game.env?.cur?.rain || 0) > 0.35) look.umbrella = true;
     const p = new Ped(this.game, look, 'civ');
     if (look.umbrella) addUmbrella(p);
     p.x = x; p.z = z; p.nav = nav; p.walkSpeed = rand(1.1, 1.6);
@@ -113,7 +114,8 @@ export class Crowd {
     for (let k = this.peds.length - 1; k >= 0; k--) {
       const p = this.peds[k];
       if (p.umbrella) { const hb = p.human.bones?.hand, root = p.human.root; // keep the grip in the right hand, shaft upright
-        if (hb && root.visible) { root.updateMatrixWorld(); hb.getWorldPosition(hv); root.worldToLocal(hv); p.umbrella.position.set(hv.x, Math.max(hv.y, 0.85) + 0.02, hv.z); } }
+        if (hb && root.visible) { root.updateMatrixWorld(); hb.getWorldPosition(hv); root.worldToLocal(hv); p.umbrella.position.set(hv.x, Math.max(hv.y, 0.85) + 0.02, hv.z); }
+        const cam = g.camera.position; p.umbrella.visible = Math.hypot(p.x - cam.x, p.z - cam.z) > 3.4; }
       const d = Math.hypot(p.x - P.x, p.z - P.z);
       if (d > 135 && !p.flags.keep) { g.removePed(p); this.peds.splice(k, 1); continue; }
     }

@@ -5,6 +5,9 @@ import * as P from './props.js';
 import { mulberry32, hash2 } from '../core/util.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat, getLook } from '../render/registry.js';
+import { KitBatch, dressFacade } from './buildings/kit.js';
+import { shopfront, GRID_SHOP_PICKS } from './buildings/storefront.js';
+import { SHOP_SIGNS } from './textures.js';
 
 const CHX = 3, CHZ = 5; // blocks per chunk
 export const STOREFRONT_H = 4.4;
@@ -67,57 +70,6 @@ export class GB { // tiny geometry builder
 export const STYLE_FLOOR = { tenement: 3.2, tenement2: 3.2, brownstone: 3.4, prewar: 3.2, prewar2: 3.2, deco: 3.2, modern: 3.5, warehouse: 4.5, loft: 4.0 };
 
 
-// Modeled street-face detail for one facade edge [ax,az,bx,bz] (outward normal = (-dz,dx)): fire escapes on
-// tenements / pre-wars / lofts, window AC units, brownstone stoops with a parlour door. Shared by the grid city
-// and the OpenStreetMap city (src/world/osmworld.js), so faces can be at any angle.
-export function streetFaceDetail(gb, fc, style, H, store, R, extra = {}) {
-  const fh = STYLE_FLOOR[style] || 3.2, iron = [0.06, 0.06, 0.068], yS = store ? STOREFRONT_H : 0;
-  const len = Math.hypot(fc[2] - fc[0], fc[3] - fc[1]); if (len < 6) return;
-  const dx = (fc[2] - fc[0]) / len, dz = (fc[3] - fc[1]) / len;
-  const T = gb('trim'), bx = (t0, t1, o0, o1, y0, y1, col) => T.obox(fc[0], fc[1], dx, dz, t0, t1, o0, o1, y0, y1, col);
-  const P = (t, o) => [fc[0] + dx * t - dz * o, fc[1] + dz * t + dx * o];
-  const fireP = extra.fireP ?? 0.75;
-  if ((style === 'tenement' || style === 'tenement2' || style === 'prewar' || style === 'prewar2' || style === 'loft' || style === 'brownstone' && extra.brownFire) && H > 9 && H < 60 && R() < fireP) {
-    const w = Math.min(5.2, len - 2), c = len * (0.3 + R() * 0.4), t0 = Math.max(0.6, c - w / 2), t1 = Math.min(len - 0.6, t0 + w);
-    const top = Math.min(H - 2.5, yS + fh * 7);
-    for (let y = yS + fh; y <= top; y += fh) {
-      bx(t0, t1, 0.02, 1.15, y - 0.05, y, iron);
-      bx(t0, t1, 1.1, 1.15, y + 0.92, y + 0.97, iron);
-      bx(t0, t1, 1.11, 1.14, y + 0.45, y + 0.48, iron);
-      for (const t of [t0, t1 - 0.04, (t0 + t1) / 2]) bx(t, t + 0.04, 1.1, 1.15, y, y + 0.95, iron);
-      bx(t0, t0 + 0.04, 0.02, 1.15, y + 0.92, y + 0.97, iron); bx(t1 - 0.04, t1, 0.02, 1.15, y + 0.92, y + 0.97, iron);
-      bx(t0 + 0.2, t0 + 0.25, 0.05, 0.6, y - 0.6, y - 0.05, iron);
-      bx(t1 - 0.25, t1 - 0.2, 0.05, 0.6, y - 0.6, y - 0.05, iron);
-      if (y + fh <= top) {
-        const s0 = t0 + 0.4, s1 = s0 + Math.min(2.4, w - 1), a = P(s0, 0.35), b = P(s1, 0.35), a2 = P(s0, 0.95), b2 = P(s1, 0.95);
-        const uv = [0, 0, 1, 0, 1, 1, 0, 1];
-        T.quad([a[0], y, a[1]], [a2[0], y, a2[1]], [b2[0], y + fh, b2[1]], [b[0], y + fh, b[1]], [0, 0.7, 0], uv, iron);
-        T.quad([b[0], y + fh, b[1]], [b2[0], y + fh, b2[1]], [a2[0], y, a2[1]], [a[0], y, a[1]], [0, -0.7, 0], uv, iron);
-      }
-    }
-    bx(t0 + 0.5, t0 + 0.54, 0.9, 0.95, yS + fh - 2.6, yS + fh, iron); bx(t0 + 0.95, t0 + 0.99, 0.9, 0.95, yS + fh - 2.6, yS + fh, iron);
-  }
-  if (style !== 'modern' && style !== 'deco' && style !== 'warehouse') {
-    const n = Math.floor(R() * Math.min(6, len / 3));
-    for (let k = 0; k < n; k++) {
-      const t = 1 + R() * (len - 2.5), y = yS + fh * (1 + Math.floor(R() * Math.max(1, (H - yS) / fh - 1))) + 0.15;
-      if (y > H - 1.5) continue;
-      bx(t, t + 0.66, 0, 0.42, y, y + 0.42, [0.72, 0.7, 0.64]);
-      bx(t + 0.05, t + 0.61, 0.42, 0.44, y + 0.06, y + 0.36, [0.35, 0.35, 0.34]);
-    }
-  }
-  if (style === 'brownstone' && !store && !extra.noStoop) {
-    const t = len * (R() < 0.5 ? 0.25 : 0.62), sw = 1.7, sc = [0.36, 0.22, 0.17];
-    if (t + sw + 0.3 > len) return;
-    for (let k = 0; k < 7; k++) bx(t, t + sw, 0, 2.3 - k * 0.32, k * 0.19, (k + 1) * 0.19, sc);
-    bx(t - 0.22, t, 0, 2.45, 0, 1.5, sc); bx(t + sw, t + sw + 0.22, 0, 2.45, 0, 1.5, sc);
-    bx(t - 0.24, t + 0.02, 2.2, 2.45, 1.5, 1.62, [0.3, 0.18, 0.14]); bx(t + sw - 0.02, t + sw + 0.24, 2.2, 2.45, 1.5, 1.62, [0.3, 0.18, 0.14]);
-    bx(t + 0.25, t + sw - 0.25, 0.01, 0.08, 1.33, 3.6, [0.16, 0.08, 0.05]);
-    bx(t + 0.2, t + sw - 0.2, 0.01, 0.12, 3.6, 3.75, [0.42, 0.3, 0.24]);
-    bx(t + sw * 0.5 - 0.02, t + sw * 0.5 + 0.02, 0.08, 0.1, 1.4, 3.5, [0.1, 0.05, 0.03]);
-  }
-}
-
 export class City {
   constructor(scene, T, opts = {}) {
     this.scene = scene; this.T = T;
@@ -154,6 +106,7 @@ export class City {
     const gbs = new Map();
     const gb = (k) => { let g = gbs.get(k); if (!g) { g = new GB(); gbs.set(k, g); } return g; };
     const inst = new Map(); // propType -> [matrices]
+    this._kit = new KitBatch();
     const addInst = (k, x, y, z, ry = 0, s = 1, detail = true) => {
       if (!inst.has(k)) inst.set(k, { list: [], detail });
       const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s));
@@ -241,7 +194,7 @@ export class City {
         this.vents.push({ x: sx, z: sz, stack: true });
       }
     }
-    this.finishChunk(cx, cz, gbs, inst, halos, signalBulbs);
+    this.finishChunk(cx, cz, gbs, inst, halos, signalBulbs, this._kit);
   }
 
   buildBlock(r, bx, bz, d, gb, addInst) {
@@ -313,10 +266,11 @@ export class City {
     } else tiers.push([x0, x1, z0, z1, y0, H]);
     for (const [a0, a1, c0, c1, ya, yb] of tiers) {
       const vs = (y) => (y - y0) / f.mh + vb, us = (t) => t / f.mw + ub;
-      fg.wall(a0, c1, a1, c1, ya, yb, us(a0), us(a1), vs(ya), vs(yb), col);
-      fg.wall(a1, c1, a1, c0, ya, yb, us(c1), us(c0), vs(ya), vs(yb), col);
-      fg.wall(a1, c0, a0, c0, ya, yb, us(a1), us(a0), vs(ya), vs(yb), col);
-      fg.wall(a0, c0, a0, c1, ya, yb, us(c0), us(c1), vs(ya), vs(yb), col);
+      // Street faces are pierced by dressFacade so the sash can sit inside the masonry.
+      if (!lot.s) fg.wall(a0, c1, a1, c1, ya, yb, us(a0), us(a1), vs(ya), vs(yb), col);
+      if (!lot.e) fg.wall(a1, c1, a1, c0, ya, yb, us(c1), us(c0), vs(ya), vs(yb), col);
+      if (!lot.n) fg.wall(a1, c0, a0, c0, ya, yb, us(a1), us(a0), vs(ya), vs(yb), col);
+      if (!lot.w) fg.wall(a0, c0, a0, c1, ya, yb, us(c0), us(c1), vs(ya), vs(yb), col);
       // roof + parapet
       gb('roof').top(a0, a1, c0, c1, yb, [1, 1, 1], 6, 6);
       const pc = style === 'modern' ? [0.25, 0.27, 0.3] : style === 'deco' ? [0.6, 0.58, 0.54] : [0.32, 0.27, 0.24];
@@ -349,32 +303,21 @@ export class City {
     if (lot.w) faces.push([x0, z0, x0, z1]);
     const inner = [[x0, z1, x1, z1], [x1, z1, x1, z0], [x1, z0, x0, z0], [x0, z0, x0, z1]];
     if (store) {
-      const sg = gb('store');
       for (const fc of inner) {
         const ext = faces.some(e => e[0] === fc[0] && e[1] === fc[1] && e[2] === fc[2] && e[3] === fc[3]);
         const len = Math.hypot(fc[2] - fc[0], fc[3] - fc[1]);
         if (!ext) { gb('trim').wall(fc[0], fc[1], fc[2], fc[3], 0, STOREFRONT_H, 0, 1, 0, 1, [0.3, 0.27, 0.25]); continue; }
-        const n = Math.max(1, Math.round(len / 7.5));
+        const dx = (fc[2] - fc[0]) / (len || 1), dz = (fc[3] - fc[1]) / (len || 1);
+        const e = { ax: fc[0], az: fc[1], dx, dz, len };
+        const n = Math.max(1, Math.round(len / 7.2));
+        const tr = gb('trim');
         for (let k = 0; k < n; k++) {
-          const t0 = k / n, t1 = (k + 1) / n;
-          const ax = fc[0] + (fc[2] - fc[0]) * t0, az = fc[1] + (fc[3] - fc[1]) * t0;
-          const bx = fc[0] + (fc[2] - fc[0]) * t1, bz = fc[1] + (fc[3] - fc[1]) * t1;
-          const cell = d === 'deuce' && R() < 0.4 ? 12 : Math.floor(R() * 16);
-          const cu = (cell % 4) / 4, cv = 1 - (Math.floor(cell / 4) + 1) / 4;
-          sg.wall(ax, az, bx, bz, 0, STOREFRONT_H, cu + 0.002, cu + 0.248, cv + 0.002, cv + 0.248, [1, 1, 1]);
-          // awning
-          if (R() < 0.35) {
-            const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l;
-            const ac = [[0.55, 0.1, 0.1], [0.1, 0.3, 0.15], [0.12, 0.15, 0.35], [0.5, 0.35, 0.1]][Math.floor(R() * 4)];
-            const tr = gb('trim');
-            const ox = nx * 1.3, oz = nz * 1.3, y1 = STOREFRONT_H - 0.6, y2 = STOREFRONT_H - 1.5;
-            tr.quad([ax + ox, y2, az + oz], [bx + ox, y2, bz + oz], [bx, y1, bz], [ax, y1, az], [nx * 0.6, 0.8, nz * 0.6], [0, 0, 1, 0, 1, 1, 0, 1], ac);
-            tr.quad([ax + ox, y2 - 0.4, az + oz], [bx + ox, y2 - 0.4, bz + oz], [bx + ox, y2, bz + oz], [ax + ox, y2, az + oz], [nx, 0, nz], [0, 0, 1, 0, 1, 1, 0, 1], ac);
-          }
-          if (d === 'deuce') this.neonTrim(gb, ax, az, bx, bz);
+          const t0 = k / n * len, t1 = (k + 1) / n * len;
+          const sign = GRID_SHOP_PICKS[Math.floor(R() * GRID_SHOP_PICKS.length)] % SHOP_SIGNS.length;
+          shopfront(gb, tr, e, t0, t1, sign, R);
+          if (d === 'deuce') this.neonTrim(gb, fc[0] + dx * t0, fc[1] + dz * t0, fc[0] + dx * t1, fc[1] + dz * t1);
         }
       }
-      gb('trim').box(x0 - 0.15, x1 + 0.15, z0 - 0.15, z1 + 0.15, STOREFRONT_H - 0.25, STOREFRONT_H + 0.15, [0.25, 0.22, 0.2], 4, 4, false);
     }
     // graffiti on exposed ground-floor walls
     for (const fc of faces) {
@@ -390,7 +333,8 @@ export class City {
         gb(R() < 0.5 ? 'graffiti' : 'graffiti2').wall(ax, az, bx, bz, yb, yb + w * 0.55, cu, cu + 0.25, cv, cv + 0.5, [1, 1, 1]);
       }
     }
-    for (const fc of faces) streetFaceDetail(gb, fc, style, H, store, R);
+    const streetFlags = inner.map(fc => faces.some(e => e[0] === fc[0] && e[1] === fc[1] && e[2] === fc[2] && e[3] === fc[3]));
+    inner.forEach((fc, i) => dressFacade(this._kit, fc, style, H, store, R, { street: streetFlags[i], seed: x0 * 13 + z0 * 7 + i, fireP: 1, brownFire: R() < 0.34, shell: streetFlags[i] ? { gb: fg, col, mw: f.mw, mh: f.mh, ub, vb } : null }));
     // rooftop billboard in the Deuce / midtown low rises
     if ((d === 'deuce' || (d === 'midtown' && H < 60)) && R() < 0.35 && lot.x1 - lot.x0 > 9) {
       const front = lot.n ? z0 : z1, nz = lot.n ? -1 : 1;
@@ -406,8 +350,14 @@ export class City {
     if (d === 'deuce' && R() < 0.5 && H > 9) {
       const front = lot.n ? z0 : z1, nz = lot.n ? -1 : 1;
       const xm = x0 + 1 + R() * (x1 - x0 - 2);
-      const c = [[1, 0.2, 0.7], [0.2, 0.9, 1], [1, 0.5, 0.1], [1, 0.1, 0.15], [0.6, 0.3, 1]][Math.floor(R() * 5)];
-      gb('neon').box(xm - 0.15, xm + 0.15, front + nz * 0.3 - (nz < 0 ? 1.4 : 0), front + nz * 0.3 + (nz > 0 ? 1.4 : 0), 5, Math.min(H - 1, 12), c, 4, 4);
+      const cell = 2 + Math.floor(R() * 3), cu = (cell % 4) / 4, cv = 1 - (Math.floor(cell / 4) + 1) / 2; // skip the flat red cola panel
+      const zA = front + nz * 0.3 - (nz < 0 ? 1.4 : 0), zB = front + nz * 0.3 + (nz > 0 ? 1.4 : 0);
+      const y0 = 4.4, y1 = 8.6, b = gb('billboard');
+      // broad faces carry a period billboard ad instead of a flat neon slab
+      b.wall(xm - 0.16, zB, xm - 0.16, zA, y0, y1, cu + 0.25, cu, cv, cv + 0.5, [1, 1, 1]);
+      b.wall(xm + 0.16, zA, xm + 0.16, zB, y0, y1, cu, cu + 0.25, cv, cv + 0.5, [1, 1, 1]);
+      gb('trim').box(xm - 0.18, xm + 0.18, Math.min(zA, zB), Math.max(zA, zB), y0 - 0.08, y0, [0.12, 0.12, 0.12], 4, 4, false);
+      gb('trim').box(xm - 0.18, xm + 0.18, Math.min(zA, zB), Math.max(zA, zB), y1, y1 + 0.08, [0.12, 0.12, 0.12], 4, 4, false);
     }
   }
 
@@ -487,10 +437,10 @@ export class City {
       const x = r.x0 + 6 + R() * (r.x1 - r.x0 - 12), north = R() < 0.5;
       addInst('bags', x, y, north ? r.z0 + 0.9 : r.z1 - 0.9, R() * 6, 0.8 + R() * 0.5);
     }
-    if (d === 'eastside' || d === 'prewar' || d === 'kitchen') {
-      for (let x = r.x0 + 9; x < r.x1 - 6; x += 9 + R() * 6) {
-        if (R() < 0.55) addInst('tree', x, y, r.z0 + 1.0, R() * 6, 0.7 + R() * 0.3, false);
-        if (R() < 0.55) addInst('tree', x + 3, y, r.z1 - 1.0, R() * 6, 0.7 + R() * 0.3, false);
+    if (d !== 'park') {
+      for (let x = r.x0 + 7; x < r.x1 - 5; x += 7.5 + R() * 2.5) {
+        if (R() < 0.78) addInst('tree', x, y, r.z0 + 1.0, R() * 6, 0.7 + R() * 0.3, false);
+        if (R() < 0.78) addInst('tree', x + 2.4, y, r.z1 - 1.0, R() * 6, 0.7 + R() * 0.3, false);
       }
     }
     // subway entrance on avenue sidewalks
@@ -501,7 +451,7 @@ export class City {
     }
   }
 
-  finishChunk(cx, cz, gbs, inst, halos, signalBulbs) {
+  finishChunk(cx, cz, gbs, inst, halos, signalBulbs, kit = null) {
     const chunk = { group: new THREE.Group(), detail: new THREE.Group(), center: new THREE.Vector3(), radius: 0, signals: null, graffitiHeavy: null };
     const F = getLook().materials;
     const x0 = L.aveX(cx * CHX), x1 = L.aveX(Math.min(L.NBX, (cx + 1) * CHX)), z0 = L.stZ(cz * CHZ), z1 = L.stZ(Math.min(L.NBZ, (cz + 1) * CHZ));
@@ -531,6 +481,7 @@ export class City {
     }
     for (const [k, { list, detail }] of inst) {
       const im = new THREE.InstancedMesh(this.PG[k], mat(k === 'callbox' ? 'callBox' : 'props'), list.length);
+      im.userData.propKey = k;
       list.forEach((m, i) => im.setMatrixAt(i, m));
       im.computeBoundingSphere();
       im.castShadow = k === 'tree' || k === 'wtower' || k === 'lamp';
@@ -573,6 +524,7 @@ export class City {
       this.signals.push(...signalBulbs);
     }
     chunk.group.add(chunk.detail);
+    kit?.flush(chunk.group, chunk.detail);
     this.root.add(chunk.group);
     this.chunks.push(chunk);
   }

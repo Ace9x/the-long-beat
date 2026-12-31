@@ -91,6 +91,41 @@ function carGeometries(type, era = 1985) {
   return r;
 }
 
+// Shared shells for the instanced parked fleet. Paint stays on the body; glass, trim and wheels stay dark.
+export function parkedCarParts(type, era = 1985) {
+  const G = carGeometries(type, era), D = eraDef(type, era);
+  const paint = (g) => {
+    const c = g.index ? g.toNonIndexed() : g.clone();
+    if (!c.attributes.normal) c.computeVertexNormals();
+    const n = c.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([1, 1, 1], i * 3);
+    c.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (c.attributes.uv) c.deleteAttribute('uv');
+    return c;
+  };
+  const wheels = [];
+  const wz = 1.62 * D.L / 5.3;
+  for (const [x, z] of [[-1, wz], [1, wz], [-1, -wz], [1, -wz]]) {
+    const w = wheelGeo.clone();
+    w.translate(x * (D.W / 2 - 0.12), 0.36, z);
+    wheels.push(w);
+  }
+  const body = mergeGeometries([paint(G.body)]);
+  const glass = mergeGeometries([paint(G.cabin)]);
+  const trim = mergeGeometries([G.details, G.hl, G.tl, ...wheels].map(g => {
+    const c = g.index ? g.toNonIndexed() : g.clone();
+    if (!c.attributes.color) {
+      const n = c.attributes.position.count, col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([0.08, 0.08, 0.08], i * 3);
+      c.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    }
+    if (c.attributes.uv) c.deleteAttribute('uv');
+    return c;
+  }));
+  const lod = mergeGeometries([paint(G.lod)]);
+  return { body, glass, trim, lod, halfL: D.L / 2, halfW: D.W / 2 };
+}
+
 export function buildCarMesh(type, color, era = 1985, T = null) {
   const D = eraDef(type, era), E = D.E;
   const G = carGeometries(type, era);
@@ -184,8 +219,8 @@ export function buildModelCarMesh(entry, type, color, era, T = null) {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = false;
     const nm = (o.name || '') + ' ' + (o.material?.name || '');
-    if (/(lightbar|beacon|siren).*red|red.*(lightbar|beacon)/i.test(nm)) o.material = red ||= mat('lightbarRed');
-    else if (/(lightbar|beacon|siren).*blue|blue.*(lightbar|beacon)/i.test(nm)) o.material = blue ||= mat('lightbarBlue');
+    if (/(lightbar|beacon|siren).*red|red.*(lightbar|beacon)|lamp_r/i.test(nm)) o.material = red ||= mat('lightbarRed');
+    else if (/(lightbar|beacon|siren).*blue|blue.*(lightbar|beacon)|lamp_b/i.test(nm)) o.material = blue ||= mat('lightbarBlue');
     else if (nameMatch(o, entry.headlights, RX.head)) o.material = headMat;
     else if (nameMatch(o, entry.taillights, RX.tail)) o.material = tailMat;
     else if (nameMatch(o, entry.paint, RX.paint)) o.material = bodyMat = adoptMaterial(o.material, { role: 'carPaint', color });
@@ -333,10 +368,10 @@ export class Vehicle {
     const lat = this.w * vf * 0.004;
     this.mesh.rotation.z = clamp(lat, -0.06, 0.06);
     const braking = this.brake > 0 || (this.throttle < 0 && vf > 0.5);
-    this.tailMat.color.setRGB(braking ? 2.2 : 0.35 + night * 0.6, 0.02, 0.02);
+    this.tailMat.color.setRGB(braking ? 2.4 : 0.45 + night * 1.15, 0.03, 0.03);
     if (this.glows === undefined) { this.glows = []; this.mesh.traverse(o => { if (o.userData.lampGlow) this.glows.push(o); }); }
     for (const gl of this.glows) gl.material.opacity = gl.userData.lampGlow === 'head' ? night * 0.9 * (this.health > 0 && this.driver ? 1 : 0) : (this.driver ? (braking ? 0.95 : night * 0.45) : 0);
-    if (this.pool) { this.pool.material.opacity = night * 0.35 * (this.health > 0 ? 1 : 0); this.pool.visible = night > 0.05; }
+    if (this.pool) { this.pool.material.opacity = night * 0.04 * (this.health > 0 ? 1 : 0); this.pool.visible = night > 0.05; }
     if (this.extras.red) {
       this.sirenT += dt;
       const on = this.siren;

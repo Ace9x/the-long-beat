@@ -25,7 +25,7 @@ void main(){
     float cl = smoothstep(cov, cov + 0.22, n) * smoothstep(0.0, 0.12, d.y);
     float lit = clamp(dot(normalize(vec3(uSunDir.x, 0.0, uSunDir.z)), normalize(vec3(d.x, 0.0, d.z))) * 0.5 + 0.5, 0.0, 1.0);
     vec3 dayC = mix(vec3(0.78, 0.8, 0.84), vec3(1.0, 0.98, 0.95), lit) * mix(1.0, 0.62, uCloud) - fbm(cp * 2.0 + 3.1) * 0.18;
-    vec3 nightC = vec3(0.045, 0.055, 0.085) + vec3(0.07, 0.045, 0.03) * (1.0 - d.y);
+    vec3 nightC = vec3(0.04, 0.06, 0.11) + vec3(0.03, 0.045, 0.07) * (1.0 - d.y);
     vec3 cc = mix(dayC * (0.5 + 0.5 * length(uSunCol) / 1.7), nightC, uNight);
     col = mix(col, cc, cl * 0.92);
   }
@@ -38,16 +38,16 @@ void main(){
 
 // keyframes: hour -> [skyTop, horizon, glow, sunColor, sunInt, hemiSky, hemiGround, hemiInt, fog]
 const KEYS = [
-  [0, '#02040c', '#141a2c', '#3a2414', '#9fb4ff', 0.12, '#1c2c5c', '#140f0c', 0.36, '#0c1220'],
-  [4.5, '#03050e', '#161c2e', '#3a2516', '#9fb4ff', 0.12, '#1c2c5c', '#140f0c', 0.36, '#0c1220'],
+  [0, '#061428', '#163056', '#1a3050', '#9fb4ff', 0.12, '#1a3058', '#121820', 0.28, '#0c1830'],
+  [4.5, '#061428', '#163056', '#1a3050', '#9fb4ff', 0.12, '#1a3058', '#121820', 0.28, '#0c1830'],
   [5.8, '#2b3550', '#b0705a', '#ff9a50', '#ff9a60', 0.9, '#5c6a8a', '#4a3a2c', 0.7, '#6e5a52'],
   [7.5, '#3f72b8', '#b8c4cc', '#ffd9a0', '#ffe3c0', 2.6, '#8fa8d0', '#7a6040', 0.72, '#a8b0b4'],
   [12, '#2f68b8', '#a8c0d8', '#e8d0a0', '#fff0d8', 3.3, '#93acd2', '#8a6a48', 0.74, '#b4c0cc'],
   [16.5, '#3a6aa8', '#d8b890', '#ffc070', '#ffd2a0', 3.0, '#98a6c4', '#8a6040', 0.68, '#c0b098'],
   [18.6, '#3b4a78', '#e08850', '#ff8030', '#ff9040', 1.4, '#7a7aa0', '#5a4030', 0.8, '#8a6450'],
   [19.6, '#151b38', '#6a3a40', '#c05a30', '#ff7040', 0.35, '#3b4266', '#4a3020', 0.6, '#3a2a2c'],
-  [20.6, '#03050e', '#181c2c', '#4a2a16', '#9fb4ff', 0.12, '#1c2c5c', '#140f0c', 0.36, '#0d1322'],
-  [24, '#02040c', '#141a2c', '#3a2414', '#9fb4ff', 0.12, '#1c2c5c', '#140f0c', 0.36, '#0c1220'],
+  [20.6, '#061428', '#163056', '#1c3454', '#9fb4ff', 0.12, '#1a3058', '#121820', 0.28, '#0c1830'],
+  [24, '#061428', '#163056', '#1a3050', '#9fb4ff', 0.12, '#1a3058', '#121820', 0.28, '#0c1830'],
 ];
 const ck = (s) => new THREE.Color(s);
 const KC = KEYS.map(k => [k[0], ck(k[1]), ck(k[2]), ck(k[3]), ck(k[4]), k[5], ck(k[6]), ck(k[7]), k[8], ck(k[9])]);
@@ -122,7 +122,7 @@ export class Sky {
     this.night = clamp(n, 0, 1);
     G.uNight.value = this.night;
     U.uNight.value = this.night;
-    this.scene.fog.density = (0.0024 + this.night * 0.0022 + (E ? E.cur.fog * 0.0045 + E.S.fogAdd + E.cur.rain * 0.0012 : 0)) * this.fogScale;
+    this.scene.fog.density = (0.0022 + this.night * 0.0018 + (E ? E.cur.fog * 0.0045 + E.S.fogAdd + E.cur.rain * 0.0016 : 0)) * this.fogScale;
     this.sunDir = dir;
   }
   clockString() {

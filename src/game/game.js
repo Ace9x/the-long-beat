@@ -23,6 +23,9 @@ import { Missions } from './missions.js';
 import { Cutscene } from './cutscene.js';
 import { Traffic } from '../ai/traffic.js';
 import { Crowd } from '../ai/peds.js';
+import { CrowdLod } from '../ai/crowdlod.js';
+import { ParkedFleet } from '../world/parkedfleet.js';
+import { StreetFill } from '../world/streetfill.js';
 import { Police } from '../ai/police.js';
 import { Crimes } from '../ai/crimes.js';
 import { civThink, civReact, perpThink, sees, lightFactor, say, rejoinRoutine } from '../ai/brain.js';
@@ -66,7 +69,7 @@ export class Game {
     this.T = buildTextures(); this.look.materials.setTextures(this.T);
     // optional glTF cars/people (public/models/manifest.json, or ?models=<name> for manifest.<name>.json); procedural fallback
     const mq = new URLSearchParams(location.search).get('models');
-    this.models = await new ModelLibrary().load(`models/manifest${mq ? '.' + mq.replace(/[^\w-]/g, '') : ''}.json`, document.baseURI, { hi: this.settings.quality !== 'low' && !/[?&]lowpeople/.test(location.search) });
+    this.models = await new ModelLibrary().load(`models/manifest${mq ? '.' + mq.replace(/[^\w-]/g, '') : ''}.json`, document.baseURI, { hi: this.settings.quality !== 'low' && !/[?&]lowpeople/.test(location.search), renderer: r });
     setModels(this.models); this.models.era = this.era;
     setCarGlowTexture(this.T.glow);
     // World: the real East New York street map (OpenStreetMap) by default; ?map=grid = the original Midtown grid
@@ -87,13 +90,16 @@ export class Game {
     this.player = new Player(this);
     this.traffic = this.mapMode ? new MapTraffic(this, this.city) : new Traffic(this);
     this.crowd = new Crowd(this);
+    this.crowdLod = new CrowdLod(this);
+    this.parkedFleet = new ParkedFleet(this);
+    this.streetFill = new StreetFill(this);
     this.police = new Police(this);
     this.crimes = this.mapMode ? { active: [], update() {} } : new Crimes(this); // dispatch calls need the grid (not ported yet)
     this.cutscene = new Cutscene(this);
     this.mission = this.mapMode ? new MapDirector(this, this.city) : new Missions(this);
     this.menus = new Menus(this);
     // the player's unmarked car (a brown Fury-style detective sedan) parked at the curb
-    this.headlight = new THREE.SpotLight(0xfff0d0, 0, 60, 0.5, 0.5, 1.2); this.scene.add(this.headlight); this.scene.add(this.headlight.target);
+    this.headlight = new THREE.SpotLight(0xfff0d0, 0, 42, 0.42, 0.45, 2.0); this.scene.add(this.headlight); this.scene.add(this.headlight.target);
     if (this.mapMode) this.spawnOnMap();
     else { this.player.spawn(SPAWN.x, SPAWN.z, Math.PI); this.spawnPlayerCar(); }
     this.applySettings();
@@ -472,6 +478,9 @@ export class Game {
     this.traffic.update(dt);
     this.updatePeds(dt);
     this.crowd.update(dt);
+    this.crowdLod.update(this.time);
+    this.parkedFleet.update(this.camera.position);
+    this.streetFill.update(this.camera.position);
     this.rep.update(dt);
     // cars hitting people
     for (const c of this.vehicles) if (c.speed > 3) this.carHitsPeds(c);
@@ -485,7 +494,7 @@ export class Game {
     this.city.update(this.camera.position, this.time, this.sky.night, this.settings.drawDist, this.era);
     // player car headlight
     const hl = this.headlight;
-    if (P.car && this.sky.night > 0.2) { const c = P.car; hl.intensity = 60 * this.sky.night; hl.position.set(c.x + Math.sin(c.h) * 2.6, 0.8, c.z + Math.cos(c.h) * 2.6); hl.target.position.set(c.x + Math.sin(c.h) * 20, 0, c.z + Math.cos(c.h) * 20); }
+    if (P.car && this.sky.night > 0.2) { const c = P.car; hl.intensity = 10 * this.sky.night; hl.position.set(c.x + Math.sin(c.h) * 2.6, 0.8, c.z + Math.cos(c.h) * 2.6); hl.target.position.set(c.x + Math.sin(c.h) * 20, 0, c.z + Math.cos(c.h) * 20); }
     else hl.intensity = 0;
     // audio
     const A = this.audio; A.listener.x = this.camera.position.x; A.listener.z = this.camera.position.z; A.listener.yaw = this.player.camYaw + Math.PI;
@@ -592,6 +601,12 @@ export class Game {
       if (d < 40 && !p.dead) for (const o of this.nearPeds(p.x, p.z, 0.7)) {
         if (o === p || o.dead) continue;
         const dx = p.x - o.x, dz = p.z - o.z, dd = Math.hypot(dx, dz) || 1, push = (0.6 - dd) * 0.5;
+        if (push > 0) { p.x += dx / dd * push; p.z += dz / dd * push; }
+      }
+      // Keep walkers out of the player's body. The player only shoves people he walks into.
+      if (!this.player.car && !p.dead) {
+        const dx = p.x - this.player.pos.x, dz = p.z - this.player.pos.z, dd = Math.hypot(dx, dz) || 1;
+        const push = 0.92 - dd;
         if (push > 0) { p.x += dx / dd * push; p.z += dz / dd * push; }
       }
       this.placePed(p, sdt, d, true);

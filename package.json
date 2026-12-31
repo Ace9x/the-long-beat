@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --port 4185 --strictPort --host",
-    "shots": "node tools/screenshots.mjs"
+    "shots": "node tools/screenshots.mjs",
+    "playtest": "node tools/realism/playtest.mjs"
   },
   "keywords": [],
   "author": "",

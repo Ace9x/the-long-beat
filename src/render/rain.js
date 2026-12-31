@@ -26,8 +26,8 @@ export class Rain {
     this.mesh.visible = amount > 0.02;
     if (!this.mesh.visible) return;
     this.u.uTime.value += dt; this.u.uCam.value.copy(cam.position); this.u.uWind.value = 0.06 + wind * 0.25;
-    this.u.uOpacity.value = 0.32 * amount;
-    this.u.uCol.value.setRGB(0.62, 0.66, 0.74).lerp(lamp, night * 0.35).multiplyScalar(1 - night * 0.45);
+    this.u.uOpacity.value = 0.22 * amount;
+    this.u.uCol.value.setRGB(0.58, 0.66, 0.78).lerp(lamp, night * 0.12).multiplyScalar(0.72 + night * 0.08);
   }
 }
 

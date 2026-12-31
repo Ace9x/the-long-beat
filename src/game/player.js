@@ -105,11 +105,12 @@ export class Player {
     // collisions: buildings, cars, people
     const r = L.resolveCircle(this.pos.x, this.pos.z, 0.35); this.pos.x = r.x; this.pos.z = r.z;
     for (const c of g.nearCars(this.pos.x, this.pos.z, 6)) this.pushOutOfCar(c);
+    for (const c of g.parkedFleet?.near(this.pos.x, this.pos.z, 6) || []) this.pushOutOfCar(c);
     for (const p of g.nearPeds(this.pos.x, this.pos.z, 1.5)) {
       if (p.dead) continue;
       const dx = this.pos.x - p.x, dz = this.pos.z - p.z, d = Math.hypot(dx, dz);
-      if (d < 0.65 && d > 0.001) {
-        const push = (0.65 - d) / d; this.pos.x += dx * push * 0.5; this.pos.z += dz * push * 0.5; p.x -= dx * push * 0.5; p.z -= dz * push * 0.5;
+      if (d < 0.88 && d > 0.001) {
+        const push = (0.88 - d) / d; this.pos.x += dx * push * 0.35; this.pos.z += dz * push * 0.35; p.x -= dx * push * 0.65; p.z -= dz * push * 0.65;
         if (Math.hypot(this.vx, this.vz) > 5.5 && p.role === 'civ' && p.state === 'walk' && g.time - (p.bumpT || -10) > 3) {
           p.bumpT = g.time; p.setState('angry', 2.5); g.say(p, 'bump'); p.flags.staggerT = 0.35;
         }

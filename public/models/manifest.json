@@ -24,15 +24,31 @@
    }
   },
   "taxi": {
+   "1985": {
+    "url": "models/nyc1985/cab_1985.glb",
+    "taxiSign": false,
+    "paint": [
+     "paint_body"
+    ]
+   },
    "*": {
-    "url": "models/cars/1990s-taxi.glb",
-    "taxiSign": false
+    "url": "models/nyc1985/cab_1985.glb",
+    "taxiSign": false,
+    "paint": [
+     "paint_body"
+    ]
    }
   },
   "police": {
+   "1985": {
+    "url": "models/nyc1985/police_1985.glb",
+    "lightbar": false,
+    "paint": []
+   },
    "*": {
-    "url": "models/cars/1990s-police-car.glb",
-    "lightbar": false
+    "url": "models/nyc1985/police_1985.glb",
+    "lightbar": false,
+    "paint": []
    }
   },
   "wagon": {
@@ -68,6 +84,71 @@
  },
  "humans": {
   "civ": [
+   {
+    "url": "models/cast/ped_rocket_f_burgundy.glb",
+    "height": 1.66,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run"
+    },
+    "walkSpeed": 1.4,
+    "runSpeed": 3.8,
+    "smooth": false,
+    "merge": false,
+    "bones": {
+     "uArmR": "Bip01 R UpperArm",
+     "uArmL": "Bip01 L UpperArm",
+     "head": "Bip01 Head",
+     "hand": "Bip01 R Hand"
+    },
+    "yaw": 3.1416,
+    "female": true,
+    "lod": "models/cast/ped_rocket_f_burgundy_lod1.glb"
+   },
+   {
+    "url": "models/cast/ped_rocket_f_leather.glb",
+    "height": 1.68,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run"
+    },
+    "walkSpeed": 1.4,
+    "runSpeed": 3.8,
+    "smooth": false,
+    "merge": false,
+    "bones": {
+     "uArmR": "Bip01 R UpperArm",
+     "uArmL": "Bip01 L UpperArm",
+     "head": "Bip01 Head",
+     "hand": "Bip01 R Hand"
+    },
+    "yaw": 3.1416,
+    "female": true,
+    "lod": "models/cast/ped_rocket_f_leather_lod1.glb"
+   },
+   {
+    "url": "models/cast/ped_rocket_m_denim.glb",
+    "height": 1.8,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run"
+    },
+    "walkSpeed": 1.4,
+    "runSpeed": 3.8,
+    "smooth": false,
+    "merge": false,
+    "bones": {
+     "uArmR": "Bip01 R UpperArm",
+     "uArmL": "Bip01 L UpperArm",
+     "head": "Bip01 Head",
+     "hand": "Bip01 R Hand"
+    },
+    "yaw": 3.1416,
+    "lod": "models/cast/ped_rocket_m_denim_lod1.glb"
+   },
    {
     "url": "models/people/men_Casual_2.glb",
     "anims": "models/people/men_anims.glb",
@@ -437,23 +518,25 @@
   ],
   "player": [
    {
-    "url": "models/people/men_Suit.glb",
-    "anims": "models/people/men_anims.glb",
-    "height": 1.8,
+    "url": "models/cast/det_rocket_m.glb",
+    "height": 1.79,
     "clips": {
      "idle": "Idle",
      "walk": "Walk",
-     "run": "Run",
-     "aim": "Idle_Gun_Pointing",
-     "dead": "Death",
-     "down": "Death",
-     "punch": "Punch_Right",
-     "fight": "Idle_Gun",
-     "phone": "Interact",
-     "tackle": "Run"
+     "run": "Run"
     },
-    "walkSpeed": 1.45,
-    "runSpeed": 4.6,
+    "walkSpeed": 1.4,
+    "runSpeed": 3.8,
+    "smooth": false,
+    "merge": false,
+    "bones": {
+     "uArmR": "Bip01 R UpperArm",
+     "uArmL": "Bip01 L UpperArm",
+     "head": "Bip01 Head",
+     "hand": "Bip01 R Hand"
+    },
+    "yaw": 3.1416,
+    "lod": "models/cast/det_rocket_m_lod1.glb",
     "eraNot": 1975
    },
    {
@@ -481,6 +564,71 @@
  },
  "humansHi": {
   "civ": [
+   {
+    "url": "models/cast/ped_rocket_f_burgundy.glb",
+    "height": 1.66,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run"
+    },
+    "walkSpeed": 1.4,
+    "runSpeed": 3.8,
+    "smooth": false,
+    "merge": false,
+    "bones": {
+     "uArmR": "Bip01 R UpperArm",
+     "uArmL": "Bip01 L UpperArm",
+     "head": "Bip01 Head",
+     "hand": "Bip01 R Hand"
+    },
+    "yaw": 3.1416,
+    "female": true,
+    "lod": "models/cast/ped_rocket_f_burgundy_lod1.glb"
+   },
+   {
+    "url": "models/cast/ped_rocket_f_leather.glb",
+    "height": 1.68,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run"
+    },
+    "walkSpeed": 1.4,
+    "runSpeed": 3.8,
+    "smooth": false,
+    "merge": false,
+    "bones": {
+     "uArmR": "Bip01 R UpperArm",
+     "uArmL": "Bip01 L UpperArm",
+     "head": "Bip01 Head",
+     "hand": "Bip01 R Hand"
+    },
+    "yaw": 3.1416,
+    "female": true,
+    "lod": "models/cast/ped_rocket_f_leather_lod1.glb"
+   },
+   {
+    "url": "models/cast/ped_rocket_m_denim.glb",
+    "height": 1.8,
+    "clips": {
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run"
+    },
+    "walkSpeed": 1.4,
+    "runSpeed": 3.8,
+    "smooth": false,
+    "merge": false,
+    "bones": {
+     "uArmR": "Bip01 R UpperArm",
+     "uArmL": "Bip01 L UpperArm",
+     "head": "Bip01 Head",
+     "hand": "Bip01 R Hand"
+    },
+    "yaw": 3.1416,
+    "lod": "models/cast/ped_rocket_m_denim_lod1.glb"
+   },
    {
     "url": "models/cast/f_casual1.glb",
     "height": 1.66,
@@ -824,24 +972,25 @@
     "hat": "cop"
    },
    {
-    "url": "models/cast/danny85.glb",
+    "url": "models/cast/det_rocket_m.glb",
     "height": 1.79,
     "clips": {
-     "idle": "Idle_Loop",
-     "walk": "Walk_Loop",
-     "run": "Jog_Fwd_Loop",
-     "aim": "Pistol_Aim_Neutral",
-     "fight": "Pistol_Idle_Loop",
-     "dead": "Death01",
-     "down": "Death01",
-     "punch": "Punch_Cross",
-     "phone": "Interact",
-     "tackle": "Sprint_Loop",
-     "stagger": "Hit_Chest"
+     "idle": "Idle",
+     "walk": "Walk",
+     "run": "Run"
     },
-    "walkSpeed": 1.35,
-    "runSpeed": 3.6,
+    "walkSpeed": 1.4,
+    "runSpeed": 3.8,
     "smooth": false,
+    "merge": false,
+    "bones": {
+     "uArmR": "Bip01 R UpperArm",
+     "uArmL": "Bip01 L UpperArm",
+     "head": "Bip01 Head",
+     "hand": "Bip01 R Hand"
+    },
+    "yaw": 3.1416,
+    "lod": "models/cast/det_rocket_m_lod1.glb",
     "eraNot": 1975
    }
   ]

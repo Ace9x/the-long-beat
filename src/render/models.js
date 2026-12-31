@@ -22,6 +22,7 @@
 // }
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // one gltf may back several entries: each normalises its own copy
@@ -37,6 +38,9 @@ export class ModelLibrary {
     } catch (e) { /* no manifest: procedural only */ }
     if (!man) return this;
     const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+    const ktx2 = new KTX2Loader().setTranscoderPath(new URL('basis/', base).href);
+    if (opts.renderer) ktx2.detectSupport(opts.renderer);
+    loader.setKTX2Loader(ktx2);
     const jobs = [], cache = new Map();
     const get = (url) => { if (!cache.has(url)) cache.set(url, loader.loadAsync(new URL(url, base).href)); return cache.get(url); };
     for (const [type, eras] of Object.entries(man.vehicles || {})) for (const [era, e] of Object.entries(eras || {})) {
