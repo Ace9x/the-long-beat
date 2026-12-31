@@ -1,14 +1,12 @@
 // Modular 1985 NYC brownstone / tenement kit. Repeated pieces are instanced per chunk.
 import * as THREE from 'three';
 import { mat } from '../../render/registry.js';
-// Locked curb camera sits about 9 cm off the east building line. Keep kit pieces off that one wall so the pose still sees the street.
-const CURB_CAM_X = 325.91, CURB_CAM_Z = 851.34;
 const STYLE_FLOOR = { tenement: 3.2, tenement2: 3.2, brownstone: 3.4, prewar: 3.2, prewar2: 3.2, deco: 3.2, modern: 3.5, warehouse: 4.5, loft: 4.0 };
 const STOREFRONT_H = 4.4;
 import {
   windowFrameGeo, windowGlassGeo, windowBlindsGeo, acUnitGeo, corniceGeo,
   fireDeckGeo, fireStairGeo, stoopStepGeo, railPostGeo, doorGeo, pierGeo,
-  stringCourseGeo, dropLadderGeo,
+  stringCourseGeo, dropLadderGeo, decalGeo,
 } from './geom.js';
 
 const GEOS = {};
@@ -18,6 +16,7 @@ function geos() {
     GEOS.ac = acUnitGeo(); GEOS.cornice = corniceGeo(); GEOS.deck = fireDeckGeo(); GEOS.stair = fireStairGeo();
     GEOS.step = stoopStepGeo(); GEOS.rail = railPostGeo(); GEOS.door = doorGeo(); GEOS.pier = pierGeo();
     GEOS.course = stringCourseGeo(); GEOS.ladder = dropLadderGeo();
+    GEOS.decal0 = decalGeo(0); GEOS.decal1 = decalGeo(1); GEOS.decal2 = decalGeo(2); GEOS.decal3 = decalGeo(3);
   }
   return GEOS;
 }
@@ -26,13 +25,6 @@ const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 const _up = new THREE.Vector3(0, 1, 0);
 
 function yawOf(nx, nz) { return Math.atan2(nx, nz); }
-
-function distToFace(face, x, z) {
-  const [ax, az, bx, bz] = face;
-  const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
-  return Math.hypot(x - (ax + dx * t), z - (az + dz * t));
-}
 
 export class KitBatch {
   constructor() { this.lists = new Map(); }
@@ -76,6 +68,10 @@ export class KitBatch {
     put('pier', G.pier, 'stoneTrim', true, false, false);
     put('course', G.course, 'stoneTrim', true, false, false);
     put('ladder', G.ladder, 'ironKit', true, false, false);
+    put('decal0', G.decal0, 'facadeDecal', false, true, false);
+    put('decal1', G.decal1, 'facadeDecal', false, true, false);
+    put('decal2', G.decal2, 'facadeDecal', false, true, false);
+    put('decal3', G.decal3, 'facadeDecal', false, true, false);
   }
 }
 
@@ -109,8 +105,6 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
   const yaw = yawOf(nx, nz);
   const street = extra.street !== false;
   if (!street) return; // alley and rear walls stay bare brick; full kits on every face blew the triangle budget
-  // Window frames project 0.38 m. The locked curb camera is closer than that, so leave this one face as bare masonry.
-  if (distToFace(face, CURB_CAM_X, CURB_CAM_Z) < 1.2) return;
   const fh = STYLE_FLOOR[style] || 3.2;
   const y0 = store ? STOREFRONT_H : 0;
   const seed0 = extra.seed ?? (ax * 13.1 + az * 7.7 + H);
@@ -120,7 +114,8 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
   const bayW = usable / bays;
   const brown = style === 'brownstone';
   const residential = style !== 'modern' && style !== 'warehouse';
-  const out = 0.018; // back of the reveal sits just off the solid wall; the tunnel itself supplies the recess
+  const out = 0.0; // sash sits in the pierced wall; the reveal runs back into the masonry
+  const openings = [];
 
   // vertical piers between bays so neighbouring buildings don't share one window rhythm
   if (residential && len > 5) {
@@ -144,11 +139,12 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
       const jitter = (hash(seed0 + f * 17 + k * 9) - 0.5) * 0.08;
       const px = ax + dx * (t + jitter) + nx * out, pz = az + dz * (t + jitter) + nz * out;
       const s = hash(seed0 * 3.1 + f * 11.7 + k * 5.3);
-      let mode = 0; // dark
-      if (s > 0.30) mode = 1; // warm
-      else if (s > 0.20) mode = 2; // TV blue
-      else if (s > 0.12) mode = 3; // curtained
+      let mode = 0; // dark: about 64% of rooms stay off
+      if (s > 0.78) mode = 1; // warm, ~22%
+      else if (s > 0.70) mode = 2; // cool TV, ~8%
+      else if (s > 0.64) mode = 3; // curtained and lit, ~6%
       const blinds = hash(seed0 + f * 4 + k) > 0.72 ? 1 : 0;
+      openings.push({ t: t + jitter, y, ww, wh });
       const room = hash(seed0 + k * 8 + f);
       kit.add('frame', px, y, pz, yaw, ww, wh, 1);
       kit.add('glass', px, y, pz, yaw, ww, wh, 1, [seed0 + f * 19 + k * 7, mode, blinds, room]);
@@ -193,12 +189,21 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
     }
   }
 
+  if (extra.shell) drawPiercedWall(extra.shell, face, y0, H, openings);
+  const decalN = 2 + Math.floor(hash(seed0 * 1.7) * 3);
+  for (let d = 0; d < decalN; d++) {
+    const dt = 0.8 + hash(seed0 * 2.2 + d * 5.1) * Math.max(0.4, len - 2.4);
+    const kind = Math.floor(hash(seed0 * 3.3 + d * 7.7) * 4);
+    const y = kind === 2 ? 1.8 + hash(seed0 + d) * 1.6 : 0.7 + hash(seed0 + d * 2) * 1.8;
+    kit.add('decal' + kind, ax + dx * dt + nx * 0.04, y, az + dz * dt + nz * 0.04, yaw, 1.4 + hash(seed0 * 4 + d) * 1.6, 1.0 + hash(seed0 * 5 + d) * 1.2, 1);
+  }
+
   const fireP = extra.fireP ?? 0.99;
   const wantsFire = H > 8.5 && H < 58 && (style === 'tenement' || style === 'tenement2' || style === 'prewar' || style === 'prewar2' || style === 'loft' || brown || extra.brownFire);
   if (wantsFire && R() < fireP && len > 5.4) {
-    const runs = len > 11 ? 3 : len > 6.8 ? 2 : 1;
+    const runs = Math.max(1, Math.min(4, Math.round(len / 4.6)));
     for (let r = 0; r < runs; r++) {
-      const w = Math.min(7.4, Math.max(4.2, bayW * Math.min(5, bays)));
+      const w = Math.min(5.6, Math.max(3.6, bayW * Math.min(3, bays)));
       const slot = runs === 1
         ? margin + bayW * (1 + Math.floor(R() * Math.max(1, bays - 2))) + bayW * 0.5
         : margin + (r + 0.5) * (usable / runs);
@@ -217,6 +222,53 @@ export function dressFacade(kit, face, style, H, store, R, extra = {}) {
       kit.add('ladder', ax + dx * (t0 + 0.9) + nx * 1.18, y0 + fh - 1.15, az + dz * (t0 + 0.9) + nz * 1.18, yaw, 1.12, 2.85, 1.08);
     }
   }
+}
+
+function drawPiercedWall(shell, face, y0, H, openings) {
+  const [ax, az, bx, bz] = face;
+  const len = Math.hypot(bx - ax, bz - az) || 1;
+  const dx = (bx - ax) / len, dz = (bz - az) / len;
+  const gb = shell.gb, col = shell.col;
+  const mw = shell.mw || 4, mh = shell.mh || 3, ub = shell.ub || 0, vb = shell.vb || 0;
+  const us = (t) => t / mw + ub, vs = (y) => (y - y0) / mh + vb;
+  const dirt = (c, y) => {
+    const k = y < 3.4 ? 0.62 + 0.38 * (y / 3.4) : 1;
+    return [c[0] * k, c[1] * k, c[2] * k];
+  };
+  const wall = (t0, t1, ya, yb) => {
+    if (t1 - t0 < 0.04 || yb - ya < 0.04) return;
+    if (ya < 3.4 && yb > 0.2) {
+      const mid = Math.min(yb, 3.4);
+      if (mid - ya > 0.04) gb.wall(ax + dx * t0, az + dz * t0, ax + dx * t1, az + dz * t1, ya, mid, us(t0), us(t1), vs(ya), vs(mid), dirt(col, ya));
+      if (yb - mid > 0.04) gb.wall(ax + dx * t0, az + dz * t0, ax + dx * t1, az + dz * t1, mid, yb, us(t0), us(t1), vs(mid), vs(yb), col);
+      return;
+    }
+    gb.wall(ax + dx * t0, az + dz * t0, ax + dx * t1, az + dz * t1, ya, yb, us(t0), us(t1), vs(ya), vs(yb), col);
+  };
+  const cuts = openings.slice().sort((a, b) => a.y - b.y || a.t - b.t);
+  let y = y0;
+  const rows = [];
+  for (const op of cuts) {
+    const top = op.y + op.wh * 0.52, bot = op.y - op.wh * 0.52;
+    let row = rows.find(r => Math.abs(r.y - op.y) < 0.2);
+    if (!row) { row = { y: op.y, bot, top, ops: [] }; rows.push(row); }
+    row.ops.push(op);
+    row.bot = Math.min(row.bot, bot); row.top = Math.max(row.top, top);
+  }
+  rows.sort((a, b) => a.bot - b.bot);
+  for (const row of rows) {
+    wall(0, len, y, Math.max(y, row.bot));
+    const ops = row.ops.sort((a, b) => a.t - b.t);
+    let t = 0;
+    for (const op of ops) {
+      const l = Math.max(0, op.t - op.ww * 0.52), r = Math.min(len, op.t + op.ww * 0.52);
+      wall(t, l, row.bot, row.top);
+      t = Math.max(t, r);
+    }
+    wall(t, len, row.bot, row.top);
+    y = row.top;
+  }
+  wall(0, len, y, H);
 }
 
 export function dressBuildingFaces(kit, faces, style, H, store, R, extra = {}) {

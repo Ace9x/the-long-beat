@@ -77,9 +77,10 @@ export class Crowd {
   constructor(game) {
     this.game = game; this.peds = []; this.density = 1; this.spawnT = 0;
   }
-  get target() { return Math.round((L.MAP ? 95 : 80) * this.density * (this.game.env ? this.game.env.pedScale : 1)); }
+  get target() { return Math.round((L.MAP ? 120 : 110) * this.density * (this.game.env ? this.game.env.pedScale : 1)); }
   spawnCiv(x, z, nav) {
     const look = randomLook('civ'); this.game.env?.dress(look); // season clothes, umbrella in the rain
+    if ((this.game.env?.cur?.rain || 0) > 0.35) look.umbrella = true;
     const p = new Ped(this.game, look, 'civ');
     if (look.umbrella) addUmbrella(p);
     p.x = x; p.z = z; p.nav = nav; p.walkSpeed = rand(1.1, 1.6);

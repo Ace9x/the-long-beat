@@ -23,6 +23,9 @@ import { Missions } from './missions.js';
 import { Cutscene } from './cutscene.js';
 import { Traffic } from '../ai/traffic.js';
 import { Crowd } from '../ai/peds.js';
+import { CrowdLod } from '../ai/crowdlod.js';
+import { ParkedFleet } from '../world/parkedfleet.js';
+import { StreetFill } from '../world/streetfill.js';
 import { Police } from '../ai/police.js';
 import { Crimes } from '../ai/crimes.js';
 import { civThink, civReact, perpThink, sees, lightFactor, say, rejoinRoutine } from '../ai/brain.js';
@@ -87,6 +90,9 @@ export class Game {
     this.player = new Player(this);
     this.traffic = this.mapMode ? new MapTraffic(this, this.city) : new Traffic(this);
     this.crowd = new Crowd(this);
+    this.crowdLod = new CrowdLod(this);
+    this.parkedFleet = new ParkedFleet(this);
+    this.streetFill = new StreetFill(this);
     this.police = new Police(this);
     this.crimes = this.mapMode ? { active: [], update() {} } : new Crimes(this); // dispatch calls need the grid (not ported yet)
     this.cutscene = new Cutscene(this);
@@ -472,6 +478,9 @@ export class Game {
     this.traffic.update(dt);
     this.updatePeds(dt);
     this.crowd.update(dt);
+    this.crowdLod.update(this.time);
+    this.parkedFleet.update(this.camera.position);
+    this.streetFill.update(this.camera.position);
     this.rep.update(dt);
     // cars hitting people
     for (const c of this.vehicles) if (c.speed > 3) this.carHitsPeds(c);

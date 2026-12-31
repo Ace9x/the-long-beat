@@ -33,29 +33,25 @@ const STONE = [0.42, 0.37, 0.31], STONE_DK = [0.20, 0.17, 0.14], IRON = [0.22, 0
 export function windowFrameGeo() {
   const m = new MB();
   // Local units: opening is tall once the instance is scaled by (width, height). +Z is out from the wall.
-  // The facade wall is solid, so the sash sits in a masonry tunnel in front of the brick.
-  // Glass is at the back of that tunnel; the frame, sill and lintel sit at the mouth and throw a contact shadow.
-  const o = 0.50, i = 0.40, zBack = 0.00, zMouth = 0.34, zFace = 0.385;
-  m.box(-0.49, 0.49, -0.49, 0.49, zBack, zBack + 0.012, REVEAL_DK); // back of the reveal
-  m.box(-0.64, -o, -0.64, 0.64, -0.01, 0.03, REVEAL_DK); m.box(o, 0.64, -0.64, 0.64, -0.01, 0.03, REVEAL_DK);
-  m.box(-o, o, o, 0.64, -0.01, 0.03, REVEAL_DK); m.box(-o, o, -0.64, -o, -0.01, 0.03, REVEAL_DK); // dark masonry ring around the opening
+  // The street wall is pierced, so the sash sits inside the masonry. Glass is at the back of the reveal.
+  const o = 0.50, i = 0.41, zBack = -0.26, zMouth = -0.02, zFace = 0.03;
+  m.box(-0.49, 0.49, -0.49, 0.49, zBack, zBack + 0.012, REVEAL_DK);
   m.box(-o, -i, -o, o, zBack, zMouth, REVEAL); m.box(i, o, -o, o, zBack, zMouth, REVEAL);
-  m.box(-i, i, i, o, zBack, zMouth, REVEAL); m.box(-i, i, -o, -i, zBack, zMouth, REVEAL_DK); // darker head jamb
+  m.box(-i, i, i, o, zBack, zMouth, REVEAL); m.box(-i, i, -o, -i, zBack, zMouth, REVEAL_DK);
   m.box(-o, -i, -o, o, zMouth, zFace, FRAME); m.box(i, o, -o, o, zMouth, zFace, FRAME);
   m.box(-i, i, i, o, zMouth, zFace, FRAME); m.box(-i, i, -o, -i, zMouth, zFace, FRAME);
-  m.box(-0.62, 0.62, -0.62, -0.48, 0.00, 0.42, STONE); // projecting sill
-  m.box(-0.62, 0.62, -0.54, -0.44, 0.00, 0.38, REVEAL_DK); // contact shadow under the sill
-  m.box(-0.60, 0.60, 0.48, 0.62, 0.00, 0.26, STONE_DK); // lintel
-  m.box(-0.60, 0.60, 0.38, 0.49, 0.02, 0.34, REVEAL_DK); // contact shadow under the lintel
-  m.box(-0.56, 0.56, 0.60, 0.72, 0.00, 0.18, STONE); // lintel hood
-  m.box(-0.07, 0.07, 0.60, 0.74, 0.08, 0.22, STONE); // keystone
-  m.box(-i, i, -0.020, 0.020, zBack + 0.04, zBack + 0.07, FRAME_DK); // meeting rail, recessed with the sash
-  m.box(-0.016, 0.016, -i, i, zBack + 0.04, zBack + 0.068, FRAME_DK); // mullion
+  m.box(-0.62, 0.62, -0.64, -0.48, -0.04, 0.16, STONE); // sill projecting past the wall
+  m.box(-0.62, 0.62, -0.56, -0.46, -0.02, 0.12, REVEAL_DK);
+  m.box(-0.60, 0.60, 0.48, 0.62, -0.02, 0.12, STONE_DK); // lintel
+  m.box(-0.56, 0.56, 0.60, 0.72, 0.00, 0.10, STONE); // hood
+  m.box(-0.07, 0.07, 0.60, 0.74, 0.02, 0.12, STONE); // keystone
+  m.box(-i, i, -0.020, 0.020, zBack + 0.03, zBack + 0.06, FRAME_DK);
+  m.box(-0.016, 0.016, -i, i, zBack + 0.03, zBack + 0.058, FRAME_DK);
   return m.build();
 }
 export function windowGlassGeo() {
   const g = new THREE.PlaneGeometry(0.78, 0.78);
-  g.translate(0, 0, 0.042);
+  g.translate(0, 0, -0.20);
   g.setAttribute('aWin', new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 0, 0]), 4));
   return g;
 }
@@ -63,7 +59,7 @@ export function windowBlindsGeo() {
   const m = new MB();
   for (let k = 0; k < 9; k++) {
     const y = 0.38 - k * 0.085;
-    m.box(-0.40, 0.40, y - 0.018, y + 0.018, 0.055, 0.072, [0.42, 0.38, 0.32]);
+    m.box(-0.40, 0.40, y - 0.018, y + 0.018, -0.18, -0.16, [0.42, 0.38, 0.32]);
   }
   return m.build();
 }
@@ -76,10 +72,10 @@ export function acUnitGeo() {
 }
 export function corniceGeo() {
   const m = new MB();
-  m.box(-0.5, 0.5, -0.34, 0.00, -0.04, 0.34, STONE_DK);
-  m.box(-0.5, 0.5, 0.00, 0.20, -0.02, 0.52, STONE);
-  m.box(-0.5, 0.5, 0.20, 0.40, 0.00, 0.66, STONE);
-  for (let x = -0.42; x <= 0.42; x += 0.12) m.box(x - 0.035, x + 0.035, -0.30, 0.04, 0.28, 0.50, STONE_DK);
+  m.box(-0.5, 0.5, -0.42, 0.00, -0.06, 0.42, STONE_DK);
+  m.box(-0.5, 0.5, 0.00, 0.22, -0.04, 0.62, STONE);
+  m.box(-0.5, 0.5, 0.22, 0.46, 0.00, 0.78, STONE);
+  for (let x = -0.42; x <= 0.42; x += 0.11) m.box(x - 0.03, x + 0.03, -0.36, 0.06, 0.34, 0.58, STONE_DK);
   return m.build();
 }
 export function stringCourseGeo() {
@@ -96,29 +92,36 @@ export function dropLadderGeo() {
 }
 export function fireDeckGeo() {
   const m = new MB();
-  m.box(-0.5, 0.5, -0.07, 0.07, 0.02, 1.32, IRON);
-  for (let z = 0.08; z < 1.26; z += 0.08) m.box(-0.5, 0.5, 0.07, 0.102, z, z + 0.046, [0.28, 0.25, 0.22]);
-  m.box(-0.52, -0.40, 0.04, 1.18, 1.20, 1.36, IRON);
-  m.box(0.40, 0.52, 0.04, 1.18, 1.20, 1.36, IRON);
-  m.box(-0.52, 0.52, 1.06, 1.18, 1.20, 1.36, IRON);
-  m.box(-0.52, 0.52, 0.52, 0.64, 1.20, 1.36, IRON);
-  for (let x = -0.42; x <= 0.42; x += 0.085) m.box(x - 0.030, x + 0.030, 0.04, 1.14, 1.21, 1.35, IRON);
-  m.box(-0.58, -0.44, 0.04, 1.18, 0.02, 0.16, IRON);
-  m.box(0.44, 0.58, 0.04, 1.18, 0.02, 0.16, IRON);
-  m.box(-0.5, 0.5, -0.04, 0.06, 0.00, 0.12, IRON); // wall bracket
+  m.box(-0.5, 0.5, -0.035, 0.035, 0.02, 1.28, IRON);
+  for (let z = 0.08; z < 1.22; z += 0.07) m.box(-0.48, 0.48, 0.03, 0.055, z, z + 0.028, [0.30, 0.27, 0.24]);
+  m.box(-0.51, -0.46, 0.02, 1.12, 1.18, 1.28, IRON);
+  m.box(0.46, 0.51, 0.02, 1.12, 1.18, 1.28, IRON);
+  m.box(-0.51, 0.51, 1.04, 1.12, 1.18, 1.28, IRON);
+  m.box(-0.51, 0.51, 0.50, 0.56, 1.18, 1.28, IRON);
+  for (let x = -0.44; x <= 0.44; x += 0.07) m.box(x - 0.012, x + 0.012, 0.03, 1.08, 1.19, 1.27, IRON);
+  m.box(-0.54, -0.46, 0.02, 1.12, 0.02, 0.12, IRON);
+  m.box(0.46, 0.54, 0.02, 1.12, 0.02, 0.12, IRON);
+  m.box(-0.5, 0.5, -0.02, 0.03, 0.00, 0.10, IRON);
+  m.box(-0.48, -0.44, 0.02, 0.9, 0.10, 1.18, IRON);
+  m.box(0.44, 0.48, 0.02, 0.9, 0.10, 1.18, IRON);
   return m.build();
 }
 export function fireStairGeo() {
   const m = new MB();
-  const steps = 11;
+  const steps = 12;
   for (let k = 0; k < steps; k++) {
-    const t = k / steps, z = 0.10 + t * 0.96, y = t * 1.0;
-    m.box(-0.34, 0.34, y, y + 0.052, z, z + 0.14, IRON);
+    const t = k / steps, z = 0.08 + t * 1.02, y = t * 1.0;
+    m.box(-0.28, 0.28, y, y + 0.028, z, z + 0.09, IRON);
   }
-  m.box(-0.40, -0.26, 0.0, 1.18, 0.06, 1.18, IRON);
-  m.box(0.26, 0.40, 0.0, 1.18, 0.06, 1.18, IRON);
-  m.box(-0.40, 0.40, 1.06, 1.18, 0.06, 1.18, IRON);
-  m.box(-0.36, 0.36, 0.48, 0.58, 0.50, 0.64, IRON);
+  m.box(-0.32, -0.27, 0.0, 1.12, 0.04, 1.16, IRON);
+  m.box(0.27, 0.32, 0.0, 1.12, 0.04, 1.16, IRON);
+  m.box(-0.32, 0.32, 1.04, 1.12, 0.04, 1.16, IRON);
+  m.box(-0.30, 0.30, 0.46, 0.52, 0.52, 0.62, IRON);
+  for (let k = 0; k < 6; k++) {
+    const t = k / 6;
+    m.box(-0.31, -0.28, t * 1.0, t * 1.0 + 0.42, 0.08 + t * 0.9, 0.12 + t * 0.9, IRON);
+    m.box(0.28, 0.31, t * 1.0, t * 1.0 + 0.42, 0.08 + t * 0.9, 0.12 + t * 0.9, IRON);
+  }
   return m.build();
 }
 export function stoopStepGeo() {
@@ -142,4 +145,14 @@ export function pierGeo() {
   const m = new MB();
   m.box(-0.5, 0.5, -0.5, 0.5, -0.04, 0.08, [0.48, 0.40, 0.34]);
   return m.build();
+}
+export function decalGeo(cell = 0) {
+  const g = new THREE.PlaneGeometry(1, 1);
+  const u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0;
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) * 0.5);
+  const n = g.attributes.position.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.set([1, 1, 1], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
 }

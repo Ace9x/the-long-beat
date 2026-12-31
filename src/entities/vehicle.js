@@ -91,6 +91,41 @@ function carGeometries(type, era = 1985) {
   return r;
 }
 
+// Shared shells for the instanced parked fleet. Paint stays on the body; glass, trim and wheels stay dark.
+export function parkedCarParts(type, era = 1985) {
+  const G = carGeometries(type, era), D = eraDef(type, era);
+  const paint = (g) => {
+    const c = g.index ? g.toNonIndexed() : g.clone();
+    if (!c.attributes.normal) c.computeVertexNormals();
+    const n = c.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set([1, 1, 1], i * 3);
+    c.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (c.attributes.uv) c.deleteAttribute('uv');
+    return c;
+  };
+  const wheels = [];
+  const wz = 1.62 * D.L / 5.3;
+  for (const [x, z] of [[-1, wz], [1, wz], [-1, -wz], [1, -wz]]) {
+    const w = wheelGeo.clone();
+    w.translate(x * (D.W / 2 - 0.12), 0.36, z);
+    wheels.push(w);
+  }
+  const body = mergeGeometries([paint(G.body)]);
+  const glass = mergeGeometries([paint(G.cabin)]);
+  const trim = mergeGeometries([G.details, G.hl, G.tl, ...wheels].map(g => {
+    const c = g.index ? g.toNonIndexed() : g.clone();
+    if (!c.attributes.color) {
+      const n = c.attributes.position.count, col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([0.08, 0.08, 0.08], i * 3);
+      c.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    }
+    if (c.attributes.uv) c.deleteAttribute('uv');
+    return c;
+  }));
+  const lod = mergeGeometries([paint(G.lod)]);
+  return { body, glass, trim, lod, halfL: D.L / 2, halfW: D.W / 2 };
+}
+
 export function buildCarMesh(type, color, era = 1985, T = null) {
   const D = eraDef(type, era), E = D.E;
   const G = carGeometries(type, era);

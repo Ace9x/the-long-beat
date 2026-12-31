@@ -216,7 +216,7 @@ export class OSMWorld extends City {
     let u = 0;
     for (const e of edges) {
       const y0 = e.store ? STOREFRONT_H : 0, us = (t) => (u + t) / f.mw + ub, vs = (y) => y / f.mh + vb;
-      if (e.len > 0.05) fg.wall(e.ax, e.az, e.bx, e.bz, y0, H, us(0), us(e.len), vs(y0), vs(H), col);
+      if (e.len > 0.05 && !e.street) fg.wall(e.ax, e.az, e.bx, e.bz, y0, H, us(0), us(e.len), vs(y0), vs(H), col);
       u += e.len;
     }
     // roof
@@ -274,7 +274,7 @@ export class OSMWorld extends City {
     // modeled street-face detail (windows, fire escapes, stoops, cornices) + graffiti
     for (const e of edges) {
       if (e.len < 3.2) continue;
-      dressFacade(tile.kit, [e.ax, e.az, e.bx, e.bz], style, H, e.store, R, { street: e.street, seed: b.cx * 13 + b.cz * 7, fireP: 0.99, brownFire: R() < 0.28 });
+      dressFacade(tile.kit, [e.ax, e.az, e.bx, e.bz], style, H, e.store, R, { street: e.street, seed: b.cx * 13 + b.cz * 7, fireP: 0.99, brownFire: R() < 0.28, shell: e.street ? { gb: fg, col, mw: f.mw, mh: f.mh, ub, vb } : null });
       if (!e.street || e.len < 6) continue;
       if (R() < 0.3 && e.len > 5) {
         const w = Math.min(e.len - 1, 3 + R() * 3), t = R() * (e.len - w);

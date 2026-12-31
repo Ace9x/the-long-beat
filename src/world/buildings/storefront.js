@@ -106,7 +106,7 @@ export function shopfront(gb, tr, e, t0, t1, sign, R) {
     const wn = Math.floor(R() * WIN_NEON.length), ww = 1.1, t = w0 + 0.3 + R() * Math.max(0.1, w1 - w0 - ww - 0.6), y = 1.6 + R() * 0.8;
     wallAt(gb('winNeon'), t, t + ww, -0.12, y, y + ww * 0.25, 0, 1, 1 - (wn + 1) / 8 + 0.002, 1 - wn / 8 - 0.002);
   }
-  if (R() < 0.55) {
+  if (R() < 0.88) {
     const ac = AWN_COLS[Math.floor(R() * AWN_COLS.length)], out = 1.2 + R() * 0.4, ya = top - 0.05, yb = top - 0.85;
     const strip = Math.max(1, Math.round((t1 - t0) / 0.5));
     for (let k2 = 0; k2 < strip; k2++) {
